@@ -64,15 +64,9 @@ Screenshots appear in `shots/`. The existing `TeamTest` exercises the Android-st
 
 ## iOS
 
-Local commits can use the [Mac build service](../ios/ci/README.md). GitHub Actions runs Xcode only on a manual workflow dispatch.
+Run `ios/ci/build.sh` from the repository root on a Mac with Xcode and iOS support. This builds the game from source, including WebAssembly, a simulator ZIP and an unsigned arm64 device ZIP. Use `ios/ci/build.sh --offline` with cached dependencies. See [local builds and the Mac build service](../ios/ci/README.md) for prerequisites, paths and verification.
 
-Build the web client first. Open [SteelOutpost.xcodeproj](../ios/SteelOutpost.xcodeproj) in Xcode, select the **SteelOutpost** scheme and choose an iPhone simulator. The deployment target is iOS 18.4. The project includes `target/web` as a folder resource. Rebuild that folder when changing Java or browser code.
-
-```sh
-xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
-  -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath target/ios CODE_SIGNING_ALLOWED=NO build
-```
+To develop interactively, open [SteelOutpost.xcodeproj](../ios/SteelOutpost.xcodeproj) after building the web client. Select the **SteelOutpost** scheme and choose an iPhone simulator. The deployment target is iOS 18.4. The project includes `target/web` as a folder resource. Rebuild that folder when changing Java or browser code.
 
 The SwiftUI app uses WKWebView to load bundled resources through `outpost://game/`. The campaign and local computer battles can run without a server. Online play uses the endpoint in [BundleServer.swift](../ios/App/BundleServer.swift). LAN games require access to the local network.
 

@@ -1,25 +1,48 @@
-# Local iOS Simulator builds
+# Local iOS builds
 
-The maintainer’s Mac runs a per-user launchd job. A local post-commit hook queues a snapshot of the game sources on `main` when build inputs change. The worker reads only the newest queued commit. It has no inbound port, GitHub token or public Actions runner. Review code before merging it locally.
+The Mac compiles the game from source. npm installs the locked JavaScript dependencies, Maven and TeaVM compile the game to WebAssembly, and Xcode compiles the Swift app twice. Both builds include the same game assets. No GitHub account, hosted runner or prebuilt Swift executable is required.
 
-| Action | Command in a local checkout |
+## Build once
+
+Install Xcode with iOS support, JDK 21, Maven 3.9 and Node.js. Open Xcode once to finish setup. To use a specific Xcode installation, set `DEVELOPER_DIR` to its `Contents/Developer` directory. The script also checks the selected developer directory and `/Applications/Xcode.app`.
+
+Run these commands from the repository root.
+
+```sh
+ios/ci/build.sh --check
+ios/ci/build.sh
+```
+
+The build replaces `node_modules` and cleans `target`. Once the dependencies are cached, use `ios/ci/build.sh --offline` to disable dependency downloads. This mode fails if a dependency is missing.
+
+| Output | Purpose |
 | --- | --- |
-| Queue the current commit | `ios/ci/queue.sh --force` |
-| See the latest result | `cat "$HOME/Library/Application Support/SteelOutpostBuilder/status"` |
-| View the worker | `launchctl print "gui/$(id -u)/in.makesomething.steeloutpost.builder"` |
-| Show the latest ZIP | `open -R "$HOME/Library/Application Support/SteelOutpostBuilder/out/latest.zip"` |
+| `target/SteelOutpost-simulator.zip` | Debug app for iOS Simulator, signed ad hoc |
+| `target/SteelOutpost-iphoneos-unsigned.zip` | Release app compiled for an arm64 iPhone or iPad, without provisioning or signing |
 
-The worker builds WebAssembly with Maven and type-checks the Swift bundle loader. With Xcode installed in Applications and first launch complete, it runs xcodebuild. Without Xcode it can reuse a locally approved simulator executable only when the Swift sources, project and XcodeGen specification match the template. It adds the new game resources, applies an ad hoc signature and checks the resulting bundle. Changed native files stay queued until Xcode is ready or a matching template is supplied. Check the commit in the status file before distributing a ZIP.
+Both builds check for an arm64 executable and compare the bundled WebAssembly with the fresh compiler output. To run on a physical device, choose a development team and sign in Xcode. To run the simulator build, install an iOS Simulator runtime in Xcode, boot a compatible simulator, then run the following from the project root.
 
-## Running on another Mac
+```sh
+ditto -xk target/SteelOutpost-simulator.zip target/launch
+xcrun simctl install booted target/launch/SteelOutpost.app
+xcrun simctl launch booted in.makesomething.steeloutpost
+```
 
-For a single build, use the [Xcode instructions](../../docs/build.md#ios). The scripts here are for a persistent build machine.
+## Automatic builds on the maintainer’s Mac
 
-1. Install Xcode with iOS support, Homebrew OpenJDK 21, Node.js and Maven 3.9. Open Xcode once to finish setup.
-2. Create a private directory at `~/Library/Application Support/SteelOutpostBuilder` with `work`, `logs`, `queue` and `out` subdirectories. Copy `worker.sh` there. The script also looks in `maven/bin` under that directory for a private Maven installation.
-3. Install a user LaunchAgent named `in.makesomething.steeloutpost.builder` that runs `/bin/bash` with the absolute worker path. Set RunAtLoad to true and StartInterval to 120. Load it with `launchctl bootstrap` in your GUI session.
-4. Install `queue.sh` as the executable post-commit hook in the trusted checkout, preserving any existing hooks. Run `ios/ci/queue.sh --force` on main and inspect the status and per-commit logs.
+A post-commit hook on the local `main` branch queues a source snapshot when build inputs change. A per-user LaunchAgent builds the latest request in a fresh directory when the user is logged in. It checks for a pending job every two minutes and has no inbound network port. Review code before merging it locally.
 
-For a new simulator template, run **Game builds → Run workflow** on a trusted commit. Download the iOS-simulator artifact and extract its app into `template/SteelOutpost.app` under the build directory. Exclude its web folder. Place the same commit’s `App`, `SteelOutpost.xcodeproj` and `project.yml` alongside it. Use the matching commit to keep the native checks valid.
+```sh
+base="$HOME/Library/Application Support/SteelOutpostBuilder"
+ios/ci/queue.sh --force
+cat "$base/status"
+tail -f "$base/logs/$(cat "$base/request").log"
+```
 
-To disable the worker, remove its post-commit hook and unload the LaunchAgent with `launchctl bootout "gui/$(id -u)/in.makesomething.steeloutpost.builder"`. Remove its plist from LaunchAgents to keep it disabled on login. The build archives stay in Application Support.
+Successful builds update `out/latest.zip` and `out/latest-iphoneos-unsigned.zip` in the builder directory. Check the commit in `status` before distributing a build. Missing Xcode components leave a job queued. After correcting a build error, use `ios/ci/queue.sh --force` to retry the same commit.
+
+## Service maintenance
+
+The job runs installed copies of `worker.sh` and `build.sh` in the builder directory. Its private Maven installation lives in `maven/bin`. After reviewing a change to the scripts, update those copies and the checkout’s post-commit hook together. Preserve any unrelated hooks. The directories `work`, `logs`, `queue` and `out` should be writable only by the build user.
+
+Inspect the service with `launchctl print "gui/$(id -u)/in.makesomething.steeloutpost.builder"`. To disable it, remove its post-commit hook, run `launchctl bootout "gui/$(id -u)/in.makesomething.steeloutpost.builder"` and remove its plist from LaunchAgents. Build archives stay in Application Support.
