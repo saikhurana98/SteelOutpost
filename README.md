@@ -1,0 +1,77 @@
+# Steel Outpost
+
+**[Play in your browser](https://steeloutpost.makesomething.in/) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
+
+Three paths connect your base to the enemy. Get the steel mill running, feed your army, then decide where to push. Commit everyone to the middle and a flanking force can walk straight into your base.
+
+Play ten campaign missions, organize teams from **1 vs 1 to 3 vs 5**, or watch two computer armies fight. The browser and iOS clients share a WebAssembly build of the original Java simulation.
+
+[![A team battle on the desert map, with all three routes and both teams visible](docs/images/spectator.jpg)](https://steeloutpost.makesomething.in/)
+
+## Start playing
+
+| Goal | Where to go |
+| --- | --- |
+| Learn the game | **Levels → First Post**. Follow the prompts to build your economy and send out your first squad. |
+| Host online | **Team Battle → WAN → New Battle**. Share the six-digit room code and wait for friends before pressing **Start**. |
+| Join online | **Team Battle → WAN → Join a Friend**. Enter the code and choose your seat. |
+| Play locally | **Team Battle → LAN**. Choose **Auto discover** or **Use IP**, then create or join a game on the local server. |
+| Watch a friend | **Team Battle → Watch Live**. Choose **Watch LAN** for nearby games or **Watch WAN** for an online code. |
+| Watch the computer play | **Team Battle → Watch AI**. Choose a map, difficulty, team sizes and boss tanks, then press **Start**. |
+
+Choose **Rename device** in Team Battle to change the name people see in the lobby. Each player slot has a fixed color across all screens. A player who switches seats takes the new seat’s color.
+
+### Watch without taking a seat
+
+Spectators can join an open lobby or a battle already in progress. Drag the map, tap the minimap, or jump to either team's base. The score shows surviving bases, population and kills. Spectators cannot build or give orders. Solo AI games can run at 1×, 2× or 4×.
+
+| Local discovery | Online room code |
+| --- | --- |
+| ![LAN spectator screen listing an active game and a lobby](docs/images/lan.jpg) | ![WAN spectator screen with the six-digit keypad](docs/images/wan.jpg) |
+
+**Ping** measures a round trip from your device to the room server every two seconds. Green is below 100 ms, yellow is 100–500 ms inclusive, and red is above 500 ms. The host runs the match, so keep that tab or app open and in the foreground.
+
+## Your first battle
+
+Start with a **steel mill**, **farm**, **bank** and **barracks**. Workers staff resource buildings automatically, up to three per building. Hire five workers in total and build a squad of eight riflemen. Select **Army** and choose **Top**, **Middle** or **Bottom**.
+
+| Resource | How to use it |
+| --- | --- |
+| Steel | Construct and upgrade buildings. An army that cannot pay upkeep deals half damage. |
+| Food | Keep troops moving and recruiting. Running out slows movement and stops hiring. |
+| Gold | Hire workers, infantry and vehicles. |
+
+Tap a soldier to select it, double-tap to select nearby units of that type, then tap a destination. Drag to pan and pinch or scroll to zoom. Destroy every opposing base to win. In the two survival missions, you can also win by holding out until time expires.
+
+| Building a base | Defending against an assault |
+| --- | --- |
+| ![Construction controls and three paths from the blue base](docs/images/play.jpg) | ![A mixed force attacking a base in close-up](docs/images/siege.jpg) |
+
+## Platforms
+
+| Client | Campaign and AI | Local multiplayer | Online multiplayer |
+| --- | --- | --- | --- |
+| Browser | WebAssembly GC | Local room server | Secure WebSockets |
+| iOS project | Bundled game in WKWebView | Local room server | Secure WebSockets |
+| Android app | Original Java game | Direct Wi-Fi or hotspot | Opens the browser client |
+
+Browser and iOS players can share a room on the same server. Android's direct Wi-Fi rooms use a separate protocol. To join a browser or iOS match from Android, open the web client and select the same network.
+
+See the **[multiplayer guide](docs/multiplayer.md)** for room discovery, IP addresses and troubleshooting.
+
+## For developers
+
+With JDK 21, Maven 3.9 and Node.js 24 installed, run these commands from the repository root.
+
+```sh
+npm ci --ignore-scripts
+mvn -B -ntp clean package
+npm start
+```
+
+Open [the local game](http://127.0.0.1:8080). The same process serves the client and relays room traffic.
+
+- [Build and test](docs/build.md) covers browser tests, the desktop simulation, Xcode and Android packaging.
+- [Hosting](docs/hosting.md) covers Docker, LAN discovery, HTTPS, WebSocket routing and health checks.
+- [Architecture](docs/architecture.md) maps the game loop, AI, graphics and networking to the source.
+- [GitHub Actions](https://github.com/saikhurana98/SteelOutpost/actions/workflows/build.yml) builds and tests the clients. Deployment is managed separately.

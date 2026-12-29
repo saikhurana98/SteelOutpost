@@ -3,7 +3,9 @@
 ## 5.1
 
 - Play the ten-mission campaign and team battles in a browser using WebAssembly. The iOS app bundles the same game and artwork.
-- Host or join a WAN match by six-digit code. The relay uses binary Protocol Buffers over WebSockets. The original Android app retains local Wi-Fi multiplayer.
+- Host or join a WAN match by six-digit code. The relay uses binary Protocol Buffers over WebSockets. Android retains direct Wi-Fi multiplayer and opens the web client for WAN games.
+- Separate LAN and WAN rooms. Discover a local server through multicast DNS or enter its private IPv4 address. Browse waiting games and live matches on the selected LAN server.
+- Switch between **Watch LAN** and **Watch WAN** directly from the spectator screen.
 - Choose **Watch Live** to spectate a lobby or an active battle without occupying a player slot. Pan, zoom, switch between bases and follow the score.
 - Choose **Watch AI** to configure an automated battle. When playing alone, switch between 1×, 2× and 4×.
 - Choose **Rename device** in Team Battle to set a local display name of up to 14 characters.
