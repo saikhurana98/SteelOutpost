@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 /** Local multiplayer on the same Wi-Fi or hotspot. One phone hosts. No internet server is used. */
 public class Net {
     public static boolean lan() { return true; }
-    public static void select(boolean local) {}
+    public static void select(boolean local, boolean watch) {}
     public static void playing(boolean value) {}
     public static int ping() { return -1; }
     public static final boolean ROOMS = false;

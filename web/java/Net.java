@@ -52,8 +52,8 @@ public class Net {
     }
     @JSBody(script="return globalThis.rooms.lan;")
     public static native boolean lan();
-    @JSBody(params={"local"}, script="globalThis.rooms.select(local);")
-    public static native void select(boolean local);
+    @JSBody(params={"local","watch"}, script="globalThis.rooms.select(local,watch);")
+    public static native void select(boolean local, boolean watch);
     @JSBody(params={"value"}, script="globalThis.rooms.playing(value);")
     public static native void playing(boolean value);
     @JSBody(params={"watching"}, script="globalThis.rooms.browse(watching);")

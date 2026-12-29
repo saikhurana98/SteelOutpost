@@ -22,6 +22,12 @@ public final class Web implements Gfx, Plat {
         if (game.live()) game.setZoom(game.z * factor);
     }
     @JSExport public static void teamMenu() { game.screen = Game.MULTI; }
+    @JSExport public static void watchMenu() {
+        if (game.screen == Game.JOIN) game.back();
+        game.watching = true;
+        game.ip = "";
+        game.search();
+    }
     @JSExport public static void listing(String code, String name) {
         if (game.screen != Game.JOIN || game.net == null) return;
         if (code.isEmpty()) game.net.found.clear();
@@ -39,7 +45,7 @@ public final class Web implements Gfx, Plat {
     public void rename() { editName(); }
     public void multicast(boolean on) {}
     public void exit() {}
-    public void wan() { Net.select(false); }
+    public void wan() { Net.select(false, false); }
     @JSBody(params = {"argb"}, script = "globalThis.outpost.color(argb);")
     private static native void js_color(int argb);
     public void color(int argb) { js_color(argb); }

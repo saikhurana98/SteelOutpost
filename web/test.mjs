@@ -47,6 +47,10 @@ async function rename(p,name) {
 async function join(p,code,watch) {
   await click(p,870,watch?325:190);
   await sees(p,"Room code");
+  if(watch) {
+    await sees(p,local ? "WATCH LIVE  •  LAN" : "WATCH LIVE  •  WAN");
+    await sees(p,"WATCH LAN"); await sees(p,"WATCH WAN");
+  }
   if (local) {
     await sees(p,watch ? "Host · Live" : "Host · Lobby");
     await click(p,260,232);

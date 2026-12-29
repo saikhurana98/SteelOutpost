@@ -131,6 +131,7 @@ async function boot() {
   await rooms.init(game);
   game.main([]);
   if (location.search==="?lan" || location.search==="?wan") game.teamMenu();
+  if (location.search==="?watch") game.watchMenu();
   api=game;
   statusLine.hidden=true;
   requestAnimationFrame(frame);

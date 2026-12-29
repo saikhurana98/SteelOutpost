@@ -316,8 +316,13 @@ public class Game {
             case 6: watching = false; openLobby(); break;
             case 14: if (!on) break; watching = false; for (int i = 1; i < World.N; i++) { su.kind[i] = i < 3 ? Setup.OPEN : Setup.PC; p.save("place" + i, su.kind[i]); } openLobby(); break;
             case 17: p.rename(); break;
-            case 18: if (Net.ROOMS) { if (screen == JOIN) back(); Net.select(true); } break;
-            case 19: if (Net.ROOMS) Net.select(false); else p.wan(); break;
+            case 18: case 19:
+                if (Net.ROOMS) {
+                    boolean keepWatching = screen == JOIN && watching;
+                    if (screen == JOIN && !keepWatching) back();
+                    Net.select(id == 18, keepWatching);
+                } else if (id == 19) p.wan();
+                break;
             case 15: watching = true; openLobby(); break;
             case 16: case 7:
                 if (!Net.available()) say(Net.ROOMS ? "This build has no room server" : "Connect to Wi-Fi first");
@@ -463,7 +468,7 @@ public class Game {
         btn(6, cx - 460, 130, 450, 122, "NEW BATTLE", "Choose teams and map", true, true);
         btn(7, cx + 10, 130, 450, 122, "JOIN A FRIEND", Net.lan() ? "Discover local games" : "Enter room code", online, false);
         btn(15, cx - 460, 266, 450, 122, "WATCH AI", "Set up a computer battle", true, false);
-        btn(16, cx + 10, 266, 450, 122, "WATCH LIVE", "Join as a spectator", online, false);
+        btn(16, cx + 10, 266, 450, 122, "WATCH LIVE", Net.lan() ? "Browse LAN games" : "Watch by WAN code", online, false);
         btn(14, cx - 460, 402, 920, 112, "3 PEOPLE VS 5 PC", "You and two friends against five PC players", online, false);
         btn(18, cx - 460, 540, 450, 112, "LAN", Net.ROOMS ? "Auto discover or enter IP" : "Wi-Fi or hotspot", true, Net.lan());
         btn(19, cx + 10, 540, 450, 112, "WAN", Net.ROOMS ? "Online room codes" : "Play online in browser", true, !Net.lan());
@@ -484,14 +489,17 @@ public class Game {
     }
     String peersNamed() { int n = su.humans(0) + su.humans(1); return n == 1 ? "1 person" : n + " people"; }
     void joinScreen() {
-        title(watching ? "WATCH LIVE" : "JOIN A FRIEND"); float l = Math.max(30, vw / 2 - 600), r = Math.min(vw / 2 + 20, vw - 578); int n = 0;
+        title(watching ? Net.lan() ? "WATCH LIVE  •  LAN" : "WATCH LIVE  •  WAN" : "JOIN A FRIEND"); float l = Math.max(30, vw / 2 - 600), r = Math.min(vw / 2 + 20, vw - 578); int n = 0;
         if (net != null && net.link != null) { g.color(INK); g.text("Connecting...", vw / 2, 360, 44, 1, 800); return; }
         g.color(INK); g.text(Net.lan() ? "Local games" : "Enter the host’s six-digit code", l, 150, 30, 0, 560);
         if (net != null) { ArrayList<String> k = new ArrayList<String>(net.found.keySet()); Collections.sort(k); for (String s : k) if (n < 4) { btn(600 + n, l, 185 + n * 108, Math.min(540, vw / 2 - 50), 96, net.found.get(s), s, true, true); n++; } }
         if (n == 0 && Net.lan()) { g.color(DIM); g.text("Searching" + "...".substring(0, 1 + (int) (clock * 2) % 3), l, 215, 28, 0, 560); }
         g.color(INK); g.text(Net.ROOMS ? "Room code" : "Or type the address", r, 150, 30, 0, 500); plate("panel", r, 178, 404, 78); g.color(INK); g.text(ip + ((int) (clock * 2) % 2 == 0 ? "_" : ""), r + 22, 214, 38, 0, 366);
-        if (Net.ROOMS && Net.lan()) btn(18, l, 620, 510, 70, "CHANGE LAN SERVER", null, true, false);
-        btn(9, r + 414, 176, 150, 82, "JOIN", null, true, false);
+        if (Net.ROOMS && watching) {
+            btn(18, l, 620, 236, 70, "WATCH LAN", null, true, Net.lan());
+            btn(19, l + 244, 620, 236, 70, "WATCH WAN", null, true, !Net.lan());
+        } else if (Net.ROOMS && Net.lan()) btn(18, l, 620, 480, 70, "CHANGE LAN SERVER", null, true, false);
+        btn(9, r + 414, 176, 150, 82, watching ? "WATCH" : "JOIN", null, true, false);
         String[] kk = {"1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "DEL"}; int[] v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11};
         for (int i = 0; i < 12; i++) if (!Net.ROOMS || i != 9) btn(500 + v[i], r + i % 3 * 138, 268 + i / 3 * 94, 132, 88, kk[i], null, true, false);
     }

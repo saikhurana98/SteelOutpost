@@ -1,6 +1,6 @@
 "use strict";
 globalThis.rooms = (() => {
-  let Frame, Kind, instance, socket, directory, listingTimer;
+  let Frame, Kind, instance, socket, directory, listingTimer, watchNext=false;
   const native = location.protocol==="outpost:";
   const wan = globalThis.outpostRelay ?? (globalThis.localGames ? "wss://steeloutpost.makesomething.in/ws" :
     (location.protocol==="https:" ? "wss://" : "ws://")+location.host+"/ws");
@@ -19,8 +19,9 @@ globalThis.rooms = (() => {
     if(native) {
       rooms.lan=true;
       rooms.url="ws://"+host+":8089/ws";
+      if(watchNext) instance.watchMenu();
     } else {
-      location.assign("http://"+host+":8089/?lan");
+      location.assign("http://"+host+":8089/"+(watchNext ? "?watch" : "?lan"));
     }
   }
   lanDialog.onsubmit=e=>{e.preventDefault(); choose(address.value.trim());};
@@ -36,13 +37,15 @@ globalThis.rooms = (() => {
   return {
     lan:!!globalThis.localGames,
     url: globalThis.localGames ? "ws://"+location.host+"/ws" : wan,
-    select(local) {
+    select(local, watch=false) {
+      watchNext=watch;
       if(local) {
         error.textContent=""; lanDialog.showModal();
       } else if(!native && globalThis.localGames) {
-        location.assign("https://steeloutpost.makesomething.in/?wan");
+        location.assign("https://steeloutpost.makesomething.in/"+(watchNext ? "?watch" : "?wan"));
       } else {
         this.lan=false; this.url=wan;
+        if(watchNext) queueMicrotask(()=>instance.watchMenu());
       }
     },
     browse(watching) {
