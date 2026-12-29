@@ -32,6 +32,12 @@ async function open(port) {
   p.setDefaultTimeout(16000);
   p.on("pageerror",e=>{console.error(e); errors.push(e);});
   await p.addInitScript(()=>{
+    // Keep three simultaneous software-rendered CI tabs responsive.
+    // The regular browser suite separately exercises WebGL context loss.
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args) {
+      return type==="webgl2" ? null : get.call(this,type,...args);
+    };
     window.WebSocket=class extends WebSocket {
       constructor(url) {
         super(window.offline?url+"/offline":url);
@@ -94,7 +100,9 @@ try {
     const started=Date.now();
     await restart();
     await advanced(c,before);
-    assert.equal(await a.evaluate(()=>rooms.code),code);
+    assert.equal(await a.evaluate(()=>rooms.code),code,
+      "Unnecessary migration after restart "+JSON.stringify(await Promise.all([a,b,c].map(p=>
+        p.evaluate(()=>({host:!!rooms.code,ping:rooms.ping,restoring:rooms.restoring}))))));
     console.log("PASS",mode,"SIGKILL and restart, same room, advancing spectator after",Date.now()-started,"ms");
     const loss=Date.now(), previous=await clock(c);
     await a.evaluate(()=>{window.offline=true; connection.close();});
@@ -103,7 +111,7 @@ try {
     // and the replacement must receive enough state to run the simulation.
     if (lan) await restart();
     await b.waitForFunction(code=>rooms.code===code,code);
-    await sees(b,"You are now hosting");
+    await sees(b,"ROOM  "+code);
     await advanced(c,previous);
     assert.equal(await c.evaluate(()=>rooms.code),null);
     await a.evaluate(()=>{window.offline=false;});

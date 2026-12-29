@@ -176,16 +176,28 @@ function reload() {
       r.guests.set(p.id,recover(p));
     }
     rooms.set(r.code,r);
+    // A server outage takes everyone offline. If the host was active at
+    // the crash, let it race back on equal terms with the first player.
+    r.waitForPlayer=!s.host.until;
     schedule(r);
   }
 }
+function eligible(g) {
+  return g.migration && g.ws?.readyState===1 && g.role==="N" &&
+    g.setup?.[0]===83 && g.setup[1]<8 && g.ticket;
+}
 function schedule(r) {
   if(r.host.ws || r.election || !r.playing || !r.checkpoint) return;
+  let at=r.host.until-grace+4000;
+  if(r.waitForPlayer) {
+    if(![...r.guests.values()].some(eligible)) return;
+    r.waitForPlayer=false;
+    at=Math.min(Date.now()+4000,r.host.until-500);
+  }
   r.election=setTimeout(()=>{
     r.election=null;
     if(r.host.ws || !rooms.has(r.code)) return;
-    const successor=[...r.guests.values()].find(g=>g.migration && g.ws?.readyState===1 &&
-      g.role==="N" && g.setup?.[0]===83 && g.setup[1]<8 && g.ticket);
+    const successor=[...r.guests.values()].find(eligible);
     if(!successor || r.host.until<=Date.now()) return;
     const old=r.host;
     r.guests.delete(successor.id);
@@ -214,7 +226,7 @@ function schedule(r) {
     for(const g of r.guests.values()) g.synced=false;
     save(r);
     promote(r);
-  },Math.max(0,r.host.until-grace+4000-Date.now())).unref();
+  },Math.max(0,at-Date.now())).unref();
 }
 function promote(r) {
   send(r.host,Kind.PROMOTE,r.checkpoint[2],r.checkpoint,r.code,r.address);
@@ -275,7 +287,7 @@ function restore(client) {
   if(client.demoted && client!==r.host) send(client,Kind.DEMOTE);
   send(client,Kind.RESUMED,0,undefined,r.code,r.address);
   if(client===r.host) {
-    clearTimeout(r.election); r.election=null;
+    clearTimeout(r.election); r.election=null; r.waitForPlayer=false;
     for(const g of r.guests.values()) if(g.standby) { clearTimeout(g.timer); g.until=0; }
     if(r.pending) return promote(r);
     for(const id of r.departed.splice(0)) send(client,Kind.LEFT,id);
