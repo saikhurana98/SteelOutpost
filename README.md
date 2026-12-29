@@ -1,6 +1,6 @@
 # Steel Outpost
 
-**[Play in your browser](https://steeloutpost.makesomething.in/) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
+**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.1.0/SteelOutpost-5.1.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
 
 Three paths connect your base to the enemy. Get the steel mill running, feed your army, then decide where to push. Commit everyone to the middle and a flanking force can walk straight into your base.
 
@@ -54,6 +54,8 @@ Tap a soldier to select it, double-tap to select nearby units of that type, then
 | Browser | WebAssembly GC | Local room server | Secure WebSockets |
 | iOS project | Bundled game in WKWebView | Local room server | Secure WebSockets |
 | Android app | Original Java game | Direct Wi-Fi or hotspot | Opens the browser client |
+
+The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.1.0 installs alongside the original Android game and keeps its progress separately.
 
 Browser and iOS players can share a room on the same server. Android's direct Wi-Fi rooms use a separate protocol. To join a browser or iOS match from Android, open the web client and select the same network.
 

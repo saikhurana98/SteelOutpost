@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.1
+## 5.1.0
 
 - Play the ten-mission campaign and team battles in a browser using WebAssembly. The iOS app bundles the same game and artwork.
 - Host or join a WAN match by six-digit code. The relay uses binary Protocol Buffers over WebSockets. Android retains direct Wi-Fi multiplayer and opens the web client for WAN games.
@@ -11,7 +11,7 @@
 - Choose **Rename device** in Team Battle to set a local display name of up to 14 characters.
 - Use the same eight player colors on every device. A slot keeps its color in the lobby, on the battlefield and on the minimap.
 - Show server round-trip time in the lobby and in battle. Green means below 100 ms, yellow means 100–500 ms inclusive, and red means above 500 ms.
-- Keep Android signing keys and credentials out of source control. The Android packaging script now produces an unsigned APK.
+- Keep Android signing keys and credentials out of source control. CI builds an unsigned APK. The release includes a locally signed universal APK and checksum under a new application ID.
 
 ## 5.0
 

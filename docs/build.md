@@ -78,6 +78,35 @@ Select your own signing team and an available bundle identifier for a physical d
 
 ## Android
 
-The Android source retains the original shell build. [build.sh](../build.sh) expects the Android 23 platform JAR at the path defined by `J`, a Java compiler, `aapt`, `dalvik-exchange` and `zipalign`. It recreates the local `build/` directory and produces an unsigned APK at `build/a.apk`.
+For a ready-to-install build, download the APK from [GitHub Releases](https://github.com/saikhurana98/SteelOutpost/releases/latest). The universal APK supports Android 6.0 and later. Its package name is `in.makesomething.steeloutpost`. The original `com.steeloutpost.game` installation and its saved data remain separate.
 
-Sign the APK with your own Android signing material outside the repository. No keystore or signing password is distributed here.
+### Build an unsigned APK
+
+Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 and the `zip` utility. Set `ANDROID_HOME` to the SDK directory. The Android build uses the Java game directly, so it runs independently of Maven and Node.
+
+```sh
+sdkmanager "platforms;android-35" "build-tools;35.0.0"
+./build.sh
+```
+
+The script runs AAPT2, javac, D8 and zipalign. It produces `build/SteelOutpost-unsigned.apk`. GitHub Actions performs the same build and uploads the unsigned artifact for inspection.
+
+### Sign a release
+
+The release maintainer signs locally. Keep the private key and password outside the repository and back them up securely. Use the same signing identity for every update to an existing app. A fork should have its own application ID and signing identity.
+
+1. Set `OUTPOST_KEYS` to a private directory containing `release.p12` with the alias `steeloutpost` and a protected single-line `password` file. The key and store must use the same password.
+2. Increase `versionCode` and set a three-part `versionName` in [AndroidManifest.xml](../AndroidManifest.xml).
+3. Run `./sign-android.sh`. It rebuilds the app, signs it, checks the signatures and alignment, and writes a matching SHA-256 checksum.
+4. Attach the signed APK and checksum to the matching GitHub release. Exclude signing material and the unsigned CI build.
+
+### Verify a download
+
+Download both release files into one directory. For version 5.1.0, run the following there.
+
+```sh
+shasum -a 256 -c SteelOutpost-5.1.0.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.1.0.apk
+```
+
+The release certificate's SHA-256 fingerprint is `469b49e59e5737951c5ed2403a2c147a002d195527b9b689f8f445d9090cd180`.
