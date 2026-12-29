@@ -61,12 +61,12 @@ public class Game {
         if (su.count(0) == 0 || su.count(1) == 0) { say("Each team needs at least one player"); snd(Plat.ERROR, .6f); return; }
         Setup g = new Setup(); g.seed = su.seed; g.style = su.style; g.hard = su.hard; g.boss = su.boss && su.bossOk(); for (int i = 0; i < World.N; i++) { g.kind[i] = su.plays(i) ? su.kind[i] : Setup.CLOSED; g.name[i] = su.name[i]; }
         if (watching) { g.kind[0] = Setup.PC; g.name[0] = ""; }
-        if (net != null) net.open = false; for (Net.Peer q : peers) if (q.named) q.send(setupMsg('S', g, q.slot));
-        World nw = Level.battle(g); nw.recordNet = !peers.isEmpty(); begin(nw, me); if (!peers.isEmpty()) say("Fight together!");
+        for (Net.Peer q : peers) if (q.named) q.send(setupMsg('S', g, q.slot));
+        World nw = Level.battle(g); nw.recordNet = !peers.isEmpty(); begin(nw, me); if (!watching && !peers.isEmpty()) say("Fight together!");
     }
     static byte[] setupMsg(int c, Setup s, int slot) { try { ByteArrayOutputStream bo = new ByteArrayOutputStream(); DataOutputStream o = new DataOutputStream(bo); o.writeByte(c); o.writeByte(slot); s.write(o); return bo.toByteArray(); } catch (IOException e) { return new byte[]{'P'}; } }
     /** after a battle: everyone returns to the lobby, still connected */
-    void toLobby() { w = null; over = false; paused = false; screen = LOBBY; if (guest) return; if (net == null) { openLobby(); return; } net.open = true; newMap(); dirty = true; }
+    void toLobby() { w = null; over = false; paused = false; screen = LOBBY; if (guest) return; if (net == null) { openLobby(); return; } newMap(); dirty = true; }
     void leave() {
         if (watching) { if (guest) su = new Game(p).su; closeNet(); w = null; guest = watching = false; screen = MULTI; return; }
         if (!battle) { closeNet(); w = null; screen = LEVELS; return; }
@@ -146,7 +146,11 @@ public class Game {
                 else if (c == 'C' && q.named && q.slot != VIEWER && screen == PLAY && w != null && w.active[q.slot]) remote(i, q.slot);
                 else if (c == 'Q') bye = true;
             } catch (IOException e) { /* ignore a broken message */ }
-            if (bye || q.state == Net.LOST || q.state == Net.FAILED) { peers.remove(k); q.quit(bye); if (q.named && q.slot != VIEWER) gone(q.slot); }
+            if (bye || q.state == Net.LOST || q.state == Net.FAILED) {
+                peers.remove(k); q.quit(bye);
+                if (q.named && q.slot != VIEWER) gone(q.slot);
+                if (peers.isEmpty() && w != null) { w.recordNet = false; w.netEvents.clear(); }
+            }
         }
         if (dirty && screen == LOBBY) { dirty = false; for (Net.Peer o : peers) if (o.named) o.send(setupMsg('L', su, o.slot)); }
     }
@@ -154,7 +158,7 @@ public class Game {
     void gone(int slot) {
         String n = su.name[slot]; su.kind[slot] = Setup.PC; su.name[slot] = ""; dirty = true;
         if (screen == PLAY && w != null && !over) {
-            if (w.team(0) + w.team(1) == 2) w.winner = World.side(me); else { w.setup.kind[slot] = Setup.PC; w.addBot(Level.helper(w, slot), true); }
+            if (!watching && w.team(0) + w.team(1) == 2) w.winner = World.side(me); else { w.setup.kind[slot] = Setup.PC; w.addBot(Level.helper(w, slot), true); }
             say(n + " left" + (w.winner >= 0 ? "" : ". A PC now plays for them")); msgT = 5;
         } else say(n + " left");
     }
@@ -356,6 +360,7 @@ public class Game {
     void place(int i) {
         if (guest && watching) return;
         if (guest) { if (i != me && su.kind[i] != Setup.HUMAN && net != null && net.link != null) net.link.send(new byte[]{'M', (byte) i}); return; }
+        if (watching && i == 0) return;
         if (su.kind[i] == Setup.HUMAN) { say(i == me ? "This is you" : su.name[i] + " plays here"); return; }
         su.kind[i] = su.kind[i] == Setup.PC ? Setup.CLOSED : su.kind[i] == Setup.CLOSED ? Setup.OPEN : Setup.PC; p.save("place" + i, su.kind[i]); dirty = true;
     }
@@ -408,6 +413,10 @@ public class Game {
         }
         if (Net.ROOMS && net != null && (screen == LOBBY || screen == PLAY)) {
             int ms = Net.ping();
+            if (!guest && screen == PLAY && Net.myIp() != null) {
+                g.color(0xED101510); g.rrect(14, TOP + 109, 168, 40, 10);
+                g.color(INK); g.text("ROOM  " + Net.myIp(), 98, TOP + 129, 21, 1, 155);
+            }
             float x = screen == LOBBY ? vw - 120 : 98, y = screen == LOBBY ? 60 : TOP + 82;
             g.color(0xED101510); g.rrect(x - 84, y - 20, 168, 40, 10);
             g.color(pingColour(ms));

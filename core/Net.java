@@ -46,7 +46,7 @@ public class Net {
         public void quit(boolean bye) { if (state == ON) { if (bye) out.add(new byte[]{'Q'}); out.add(new byte[0]); } else { closed = true; shut(sock); } state = OFF; }
     }
 
-    public volatile int state = OFF; public volatile boolean open = true; volatile boolean closed; public Peer link;
+    public volatile int state = OFF; volatile boolean closed; public Peer link;
     public final ConcurrentLinkedQueue<Peer> arrivals = new ConcurrentLinkedQueue<Peer>();
     public final Map<String, String> found = new ConcurrentHashMap<String, String>();
     volatile ServerSocket server; volatile DatagramSocket udp;

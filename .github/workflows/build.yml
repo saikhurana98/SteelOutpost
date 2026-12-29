@@ -1,10 +1,15 @@
 name: Game builds
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   game:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +32,18 @@ jobs:
           mkdir -p target/desktop
           javac -d target/desktop core/*.java desktop/*.java
           java -cp target/desktop Sim
-      - run: npx playwright install --with-deps chromium webkit
+  browser:
+    needs: game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.57.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: target/web
+      - run: npm ci --ignore-scripts
       - run: |
           node web/server.mjs &
           sleep 1
@@ -35,8 +51,7 @@ jobs:
           WEBKIT=1 npm test
   ios:
     needs: game
-    if: always() && !cancelled()
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -54,3 +69,16 @@ jobs:
         with:
           name: iOS-simulator
           path: target/SteelOutpost-simulator.zip
+      - name: Launch on an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" target/ios/Build/Products/Debug-iphonesimulator/SteelOutpost.app
+          xcrun simctl launch "$UDID" in.makesomething.steeloutpost
+          sleep 15
+          xcrun simctl io "$UDID" screenshot target/ios-launch.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-launch
+          path: target/ios-launch.png

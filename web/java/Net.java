@@ -9,7 +9,6 @@ public class Net {
     public static final int OFF=0, WAITING=1, CONNECTING=2, ON=3, FAILED=4, LOST=5;
     static Net current;
     int state = OFF;
-    boolean open = true;
     Object server;
     Peer link;
     final ArrayDeque<Peer> arrivals = new ArrayDeque<>();

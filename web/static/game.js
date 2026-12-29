@@ -115,7 +115,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape" && !dialog.open) api
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) api?.sleep(); previous=0; });
 
 async function boot() {
-  const module = TeaVM.wasmGC.load("classes.wasm");
+  const wasm = location.protocol === "outpost:" ? await (await fetch("classes.wasm")).arrayBuffer() : "classes.wasm";
+  const module = TeaVM.wasmGC.load(wasm);
   await Promise.all(images.map(async(n,i)=>{
     const img=new Image(); img.src="assets/"+n+".webp"; await img.decode(); sheets[i]=img;
   }));
