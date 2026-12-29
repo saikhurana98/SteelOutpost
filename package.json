@@ -7,6 +7,7 @@
     "test": "node web/test.mjs"
   },
   "dependencies": {
+    "multicast-dns": "7.2.5",
     "protobufjs": "8.8.1",
     "ws": "8.23.4"
   },

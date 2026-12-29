@@ -50,7 +50,15 @@ public class Net {
         state = WAITING;
         if (available()) connect("");
     }
-    public void search() {}
+    @JSBody(script="return globalThis.rooms.lan;")
+    public static native boolean lan();
+    @JSBody(params={"local"}, script="globalThis.rooms.select(local);")
+    public static native void select(boolean local);
+    @JSBody(params={"value"}, script="globalThis.rooms.playing(value);")
+    public static native void playing(boolean value);
+    @JSBody(params={"watching"}, script="globalThis.rooms.browse(watching);")
+    static native void browse(boolean watching);
+    public void search(boolean watching) { current = this; browse(watching); }
     public void join(String code) {
         current = this;
         link = new Peer(0);

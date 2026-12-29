@@ -15,6 +15,10 @@ message Frame {
     DROP = 7;
     PING = 8;
     PONG = 9;
+    BROWSE = 10;
+    LISTING = 11;
+    STARTED = 12;
+    WAITING = 13;
   }
   Kind kind = 1;
   uint32 peer = 2;
@@ -22,4 +26,11 @@ message Frame {
   // Retain the Java game's compact command, setup or world snapshot encoding.
   bytes payload = 4;
   uint32 sequence = 5;
+  string name = 6;
+  repeated Match matches = 7;
+}
+message Match {
+  string code = 1;
+  string name = 2;
+  bool playing = 3;
 }

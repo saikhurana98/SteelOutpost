@@ -49,9 +49,12 @@ jobs:
           sleep 1
           npm test
           WEBKIT=1 npm test
+          NETWORK_MODE=lan PORT=8089 node web/server.mjs &
+          sleep 1
+          LAN=1 GAME_URL=http://127.0.0.1:8089 npm test
   ios:
     needs: game
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4

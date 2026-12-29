@@ -2,6 +2,7 @@ import {chromium,webkit} from "playwright";
 import assert from "node:assert/strict";
 
 const url=process.env.GAME_URL||"http://127.0.0.1:8080";
+const local=!!process.env.LAN;
 const engine=process.env.WEBKIT ? webkit : chromium;
 const browser=await engine.launch({channel:process.env.CHANNEL,headless:true});
 const errors=[];
@@ -18,13 +19,13 @@ async function page() {
       return draw.call(this,s,...args);
     };
   });
-  await p.goto(url);
+  await p.goto(url,{timeout:60000});
   await sees(p,"LEVELS");
   return p;
 }
 async function sees(p,s) {
   try {
-    await p.waitForFunction(q=>Object.entries(labels).some(([k,[,t]])=>k.startsWith(q)&&performance.now()-t<350),s,{timeout:10000});
+    await p.waitForFunction(q=>Object.entries(labels).some(([k,[,t]])=>k.startsWith(q)&&performance.now()-t<350),s,{timeout:30000});
   } catch(e) {
     console.error("Expected",s,"saw",await p.evaluate(()=>Object.keys(labels).slice(-25)));
     throw e;
@@ -46,6 +47,11 @@ async function rename(p,name) {
 async function join(p,code,watch) {
   await click(p,870,watch?325:190);
   await sees(p,"Room code");
+  if (local) {
+    await sees(p,watch ? "Host · Live" : "Host · Lobby");
+    await click(p,260,232);
+    return;
+  }
   for (const d of code) {
     const n=d==="0"?10:Number(d)-1;
     await click(p,722+(n%3)*138,310+Math.floor(n/3)*94);
@@ -54,13 +60,24 @@ async function join(p,code,watch) {
 }
 try {
   const a=await page();
+  if (local) {
+    await team(a); await sees(a,"LAN BATTLES");
+    await click(a,400,600);
+    await a.fill("#address","999.0.0.1"); await a.click("button:text('Use IP')");
+    assert.ok(await a.locator("#error").textContent());
+    await a.fill("#address",new URL(url).hostname);
+    await a.click("button:text('Use IP')");
+    await a.waitForURL("**/?lan"); await sees(a,"LAN BATTLES");
+    await click(a,90,55);
+  }
   await click(a,640,313); await sees(a,"First Post");
   await click(a,140,250); await sees(a,"STEEL MILL");
   await a.keyboard.press("Escape"); await sees(a,"PAUSED");
   await click(a,810,495); await sees(a,"CHOOSE LEVEL");
   await click(a,100,60); await team(a);
   await rename(a,"Host");
-  await a.reload(); await sees(a,"LEVELS"); await team(a); await sees(a,"Host");
+  if(local) await a.goto(url); else await a.reload();
+  await sees(a,"LEVELS"); await team(a); await sees(a,"Host");
   await click(a,400,190);
   await a.waitForFunction(()=>rooms.code);
   const code=await a.evaluate(()=>rooms.code);

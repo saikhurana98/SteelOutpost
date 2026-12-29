@@ -7,6 +7,9 @@ import java.util.concurrent.*;
 
 /** Local multiplayer on the same Wi-Fi or hotspot. One phone hosts. No internet server is used. */
 public class Net {
+    public static boolean lan() { return true; }
+    public static void select(boolean local) {}
+    public static void playing(boolean value) {}
     public static int ping() { return -1; }
     public static final boolean ROOMS = false;
     public static boolean available() { return myIp() != null; }
@@ -80,7 +83,7 @@ public class Net {
     }
     static boolean starts(DatagramPacket p, byte[] m) { if (p.getLength() < m.length) return false; for (int i = 0; i < m.length; i++) if (p.getData()[i] != m[i]) return false; return true; }
 
-    public void search() {
+    public void search(boolean watching) {
         thread("search", new Runnable() { public void run() {
             try {
                 DatagramSocket d = new DatagramSocket(); udp = d; d.setBroadcast(true); d.setSoTimeout(700);

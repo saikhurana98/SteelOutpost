@@ -33,6 +33,13 @@ public class MainActivity extends Activity implements Plat {
     public void save(String k, int v) { prefs.edit().putInt(k, v).apply(); }
     public void sound(int id, float v) { pool.play(snd[id], v, v, 1, 0, 1); }
     public String device() { return prefs.getString("playerName", "Player"); }
+    public void wan() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://steeloutpost.makesomething.in/?wan")));
+        } catch (ActivityNotFoundException e) {
+            android.widget.Toast.makeText(this, "Open steeloutpost.makesomething.in in a browser", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
     public void rename() {
         final android.widget.EditText field = new android.widget.EditText(this);
         field.setSingleLine(true);

@@ -19,6 +19,14 @@ input{display:block;width:100%;margin:14px 0}button{background:#434f42;color:inh
 <main><canvas aria-label="Steel Outpost battlefield"></canvas><div id="status">Loading Steel Outpost…</div></main>
 <dialog><form method="dialog"><label>Device name in game<input maxlength="14" autocomplete="off"></label>
 <button type="button" id="cancel">Cancel</button><button>Save</button></form></dialog>
+<dialog id="lan"><form method="dialog">
+<label>LAN server IP<input id="address" placeholder="192.168.1.20" inputmode="decimal" maxlength="15" autocomplete="off"></label>
+<p id="error" role="alert"></p>
+<button id="dismiss" type="button">Cancel</button>
+<button id="auto" type="button">Auto discover</button>
+<button>Use IP</button>
+</form></dialog>
+<script src="network.js"></script>
 <script src="protobuf.min.js"></script>
 <script src="classes.wasm-runtime.js"></script>
 <script src="rooms.js"></script>

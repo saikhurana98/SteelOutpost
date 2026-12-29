@@ -111,7 +111,7 @@ for (const [action,event] of ["pointerdown","pointermove","pointerup","pointerca
 }
 canvas.onwheel=e=>{ e.preventDefault(); api?.wheel(e.deltaY>0 ? .88 : 1.14); };
 canvas.oncontextmenu=e=>e.preventDefault();
-document.addEventListener("keydown",e=>{if(e.key==="Escape" && !dialog.open) api?.back();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape" && !document.querySelector("dialog[open]")) api?.back();});
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) api?.sleep(); previous=0; });
 
 async function boot() {
@@ -130,6 +130,7 @@ async function boot() {
   const game=(await module).exports;
   await rooms.init(game);
   game.main([]);
+  if (location.search==="?lan" || location.search==="?wan") game.teamMenu();
   api=game;
   statusLine.hidden=true;
   requestAnimationFrame(frame);
