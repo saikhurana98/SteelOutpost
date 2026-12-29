@@ -19,6 +19,7 @@ message Frame {
     LISTING = 11;
     STARTED = 12;
     WAITING = 13;
+    ADDRESS = 14;
   }
   Kind kind = 1;
   uint32 peer = 2;
@@ -28,9 +29,11 @@ message Frame {
   uint32 sequence = 5;
   string name = 6;
   repeated Match matches = 7;
+  string address = 8;
 }
 message Match {
   string code = 1;
   string name = 2;
   bool playing = 3;
+  string address = 4;
 }

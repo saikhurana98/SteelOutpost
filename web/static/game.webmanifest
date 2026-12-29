@@ -1,0 +1,10 @@
+{
+  "name": "Steel Outpost",
+  "short_name": "Steel Outpost",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101610",
+  "theme_color": "#101610",
+  "icons": [{"src":"ic_launcher.png","sizes":"192x192","type":"image/png"}]
+}

@@ -8,6 +8,7 @@ const browser=await engine.launch({channel:process.env.CHANNEL,headless:true});
 const errors=[];
 async function page() {
   const p=await browser.newPage({viewport:{width:1280,height:720}});
+  p.setDefaultTimeout(12000);
   p.on("pageerror",e=>{errors.push(e); console.log(e);});
   p.on("console",m=>{if(m.type()==="error") console.log(m.text().slice(0,300));});
   await p.addInitScript(()=>{
@@ -46,33 +47,37 @@ async function rename(p,name) {
 }
 async function join(p,code,watch) {
   await click(p,870,watch?325:190);
-  await sees(p,"Room code");
+  await sees(p,local ? "Or enter host IP" : "Room code");
   if(watch) {
     await sees(p,local ? "WATCH LIVE  •  LAN" : "WATCH LIVE  •  WAN");
     await sees(p,"WATCH LAN"); await sees(p,"WATCH WAN");
   }
   if (local) {
     await sees(p,watch ? "Host · Live" : "Host · Lobby");
-    await click(p,260,232);
-    return;
+    if (watch) { await click(p,260,232); return; }
+    code="192.168.1.35";
   }
   for (const d of code) {
-    const n=d==="0"?10:Number(d)-1;
+    const n=d==="."?9:d==="0"?10:Number(d)-1;
     await click(p,722+(n%3)*138,310+Math.floor(n/3)*94);
   }
   await click(p,1150,213);
 }
 try {
   const a=await page();
-  if (local) {
-    await team(a); await sees(a,"LAN BATTLES");
-    await click(a,400,600);
-    await a.fill("#address","999.0.0.1"); await a.click("button:text('Use IP')");
-    assert.ok(await a.locator("#error").textContent());
-    await a.fill("#address",new URL(url).hostname);
-    await a.click("button:text('Use IP')");
-    await a.waitForURL("**/?lan"); await sees(a,"LAN BATTLES");
-    await click(a,90,55);
+  if (engine === chromium && !local) {
+    await a.waitForTimeout(750);
+    await a.click("#fullscreen");
+    await a.waitForSelector('#fullscreen[aria-label="Exit full screen"],#displayHelp[open]');
+    if(await a.locator("#displayHelp").isVisible()) {
+      await a.click("#displayHelp button");
+      console.log("Browser blocked fullscreen, help dialog OK");
+    } else {
+      await a.keyboard.press("f");
+      await a.waitForSelector('#fullscreen[aria-label="Full screen"]');
+      console.log("Fullscreen button and keyboard toggle OK");
+    }
+    await a.waitForTimeout(200);
   }
   await click(a,640,313); await sees(a,"First Post");
   await click(a,140,250); await sees(a,"STEEL MILL");
@@ -86,9 +91,17 @@ try {
   await a.waitForFunction(()=>rooms.code);
   const code=await a.evaluate(()=>rooms.code);
   await sees(a,"PING  ");
+  await sees(a,"ROOM  "+code);
+  if(local) {
+    await click(a,950,512);
+    await a.fill("#address","999.0.0.1"); await a.click("button:text('Share on LAN')");
+    assert.ok(await a.locator("#error").textContent());
+    await a.fill("#address","192.168.1.35"); await a.click("button:text('Share on LAN')");
+    await sees(a,"LAN  192.168.1.35");
+  }
   console.log("Campaign, rename and room creation OK. Ping",await a.evaluate(()=>rooms.ping),"ms");
   const b=await page(); await team(b); await rename(b,"Guest");
-  await join(b,code,false); await sees(b,"WAITING"); await sees(a,"Guest");
+  await join(b,code,false); await sees(b,"WAITING"); await sees(a,"Guest"); await sees(a,"ROOM  "+code);
   await click(b,900,202); await sees(b,"TEAM 2  (yours)");
   await click(a,1090,620); await sees(a,"STEEL MILL"); await sees(b,"STEEL MILL");
   await click(b,540,645);

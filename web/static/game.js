@@ -92,6 +92,8 @@ function fail(e) {
 }
 function frame(now) {
   try {
+    const hide = standalone || !api.showDisplayButton();
+    if(full.hidden !== hide) full.hidden = hide;
     api.frame(previous ? (now-previous)/1000 : 0, width);
     previous=now;
     requestAnimationFrame(frame);
@@ -111,7 +113,50 @@ for (const [action,event] of ["pointerdown","pointermove","pointerup","pointerca
 }
 canvas.onwheel=e=>{ e.preventDefault(); api?.wheel(e.deltaY>0 ? .88 : 1.14); };
 canvas.oncontextmenu=e=>e.preventDefault();
-document.addEventListener("keydown",e=>{if(e.key==="Escape" && !document.querySelector("dialog[open]")) api?.back();});
+const full=document.querySelector("#fullscreen");
+const standalone=location.protocol==="outpost:" || navigator.standalone ||
+  matchMedia("(display-mode: standalone)").matches;
+function inFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function refreshDisplay() {
+  const on=inFullscreen(), text=on ? "Exit full screen" : "Full screen";
+  full.title=text+" (F)";
+  full.setAttribute("aria-label",text);
+  full.querySelector("span").textContent=text;
+  full.querySelector("path").setAttribute("d",on
+    ? "M7 1v6H1 M13 1v6h6 M1 13h6v6 M19 13h-6v6"
+    : "M2 8V2h6 M12 2h6v6 M2 12v6h6 M18 12v6h-6");
+  requestAnimationFrame(size);
+}
+async function toggleDisplay() {
+  if(standalone) return;
+  const root=document.documentElement;
+  try {
+    if(inFullscreen()) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+      if (matchMedia("(pointer:coarse)").matches) {
+        try { await screen.orientation.lock("landscape"); } catch {}
+      }
+    }
+  } catch {
+    const help=document.querySelector("#displayHelp");
+    help.querySelector("p").textContent=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      navigator.platform==="MacIntel" && navigator.maxTouchPoints>1 ?
+      "In Safari, tap Share, then Add to Home Screen. Open Steel Outpost from the new icon and turn your device sideways." :
+      "This browser blocked full screen. Open the game in its own tab or use your browser’s full screen command.";
+    if(!help.open) help.showModal();
+  }
+}
+full.addEventListener("click",toggleDisplay);
+document.addEventListener("fullscreenchange",refreshDisplay);
+document.addEventListener("webkitfullscreenchange",refreshDisplay);
+refreshDisplay();
+document.addEventListener("keydown",e=>{
+  if(!api || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]")) return;
+  if(e.key.toLowerCase()==="f") { e.preventDefault(); toggleDisplay(); }
+  if(e.key==="Escape" && !inFullscreen()) api.back();
+});
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) api?.sleep(); previous=0; });
 
 async function boot() {

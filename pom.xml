@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.steeloutpost</groupId>
   <artifactId>steel-outpost</artifactId>
-  <version>5.1.0</version>
+  <version>5.2.0</version>
   <properties>
     <teavm.version>0.14.1</teavm.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -35,6 +35,7 @@
             <outputDirectory>${project.build.directory}/web</outputDirectory>
             <resources>
               <resource><directory>node_modules/protobufjs/dist</directory><includes><include>protobuf.min.js</include></includes></resource>
+              <resource><directory>res/mipmap-xxxhdpi</directory><includes><include>ic_launcher.png</include></includes></resource>
               <resource><directory>web/static</directory></resource>
               <resource><directory>assets</directory><targetPath>assets</targetPath><includes><include>*.webp</include></includes></resource>
               <resource><directory>res/raw</directory><targetPath>audio</targetPath><includes><include>*.wav</include></includes></resource>

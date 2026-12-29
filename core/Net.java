@@ -5,14 +5,20 @@ import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Local multiplayer on the same Wi-Fi or hotspot. One phone hosts. No internet server is used. */
+/** Direct Wi-Fi transport. Android augments it with a parallel room connection. */
 public class Net {
-    public static boolean lan() { return true; }
-    public static void select(boolean local, boolean watch) {}
-    public static void playing(boolean value) {}
-    public static int ping() { return -1; }
+    public interface Factory { Net create(); }
+    public static Factory factory = Net::new;
+    static Net create() { return factory.create(); }
+    static boolean lan() { return true; }
+    public void playing(boolean value) { live = value; }
+    volatile boolean live;
+    public int ping() { return -3; }
+    public String room() { return null; }
+    public String address() { return myIp(); }
+    public void editAddress() {}
     public static final boolean ROOMS = false;
-    public static boolean available() { return myIp() != null; }
+    public static boolean available() { return true; }
     public static final int TCP = 47811, UDP = 47812; static final int MAX = 200000, MAGIC = 0x53544F35;
     static final byte[] ASK = "STEELOUTPOST?5".getBytes(), ANS = "STEELOUTPOST!5".getBytes();
     public static final int OFF = 0, WAITING = 1, CONNECTING = 2, ON = 3, FAILED = 4, LOST = 5;
@@ -76,25 +82,32 @@ public class Net {
                 byte[] nm = name.getBytes("UTF-8"); byte[] rep = Arrays.copyOf(ANS, ANS.length + Math.min(nm.length, 40)); System.arraycopy(nm, 0, rep, ANS.length, rep.length - ANS.length);
                 while (!closed) {
                     DatagramPacket p = new DatagramPacket(new byte[100], 100); d.receive(p);
-                    if (starts(p, ASK)) d.send(new DatagramPacket(rep, rep.length, p.getAddress(), p.getPort()));
+                    if (starts(p, ASK) && (!live || p.getLength() > ASK.length)) d.send(new DatagramPacket(rep, rep.length, p.getAddress(), p.getPort()));
                 }
             } catch (IOException e) { /* the other players can still type the address */ }
         } });
     }
     static boolean starts(DatagramPacket p, byte[] m) { if (p.getLength() < m.length) return false; for (int i = 0; i < m.length; i++) if (p.getData()[i] != m[i]) return false; return true; }
 
-    public void search(boolean watching) {
+    public void search(final boolean watching) {
         thread("search", new Runnable() { public void run() {
             try {
                 DatagramSocket d = new DatagramSocket(); udp = d; d.setBroadcast(true); d.setSoTimeout(700);
+                Map<String,Long> seen = new HashMap<>();
                 while (!closed && link == null) {
+                    for (String ip : new ArrayList<>(seen.keySet())) if (System.currentTimeMillis()-seen.get(ip)>4500) { found.remove(ip); seen.remove(ip); }
+                    byte[] query = watching ? Arrays.copyOf(ASK, ASK.length + 1) : ASK;
                     ArrayList<InetAddress> to = new ArrayList<InetAddress>(); to.add(InetAddress.getByName("255.255.255.255"));
                     for (InterfaceAddress a : addresses()) if (a.getBroadcast() != null) to.add(a.getBroadcast());
-                    for (InetAddress a : to) try { d.send(new DatagramPacket(ASK, ASK.length, a, UDP)); } catch (IOException e) { /* try next */ }
+                    for (InetAddress a : to) try { d.send(new DatagramPacket(query, query.length, a, UDP)); } catch (IOException e) { /* try next */ }
                     long end = System.currentTimeMillis() + 1200;
                     while (System.currentTimeMillis() < end && !closed) try {
                         DatagramPacket p = new DatagramPacket(new byte[100], 100); d.receive(p);
-                        if (starts(p, ANS) && found.size() < 20) found.put(p.getAddress().getHostAddress(), new String(p.getData(), ANS.length, p.getLength() - ANS.length, "UTF-8"));
+                        if (starts(p, ANS) && seen.size() < 64) {
+                            String ip = p.getAddress().getHostAddress();
+                            seen.put(ip, System.currentTimeMillis());
+                            found.put(ip, new String(p.getData(), ANS.length, p.getLength() - ANS.length, "UTF-8"));
+                        }
                     } catch (SocketTimeoutException e) { /* ask again */ }
                 }
                 d.close();

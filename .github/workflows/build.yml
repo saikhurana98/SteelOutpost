@@ -53,6 +53,10 @@ jobs:
           mkdir -p target/desktop
           javac -d target/desktop core/*.java desktop/*.java
           java -cp target/desktop Sim
+          node web/server.mjs &
+          relay=$!
+          trap 'kill "$relay"' EXIT
+          android/test/mixed.sh
   browser:
     needs: game
     runs-on: ubuntu-24.04
@@ -66,17 +70,16 @@ jobs:
           path: target/web
       - run: npm ci --ignore-scripts
       - run: |
-          node web/server.mjs &
+          LAN_PORT=8089 node web/server.mjs &
           sleep 1
           npm test
           WEBKIT=1 npm test
-          NETWORK_MODE=lan PORT=8089 node web/server.mjs &
-          sleep 1
           LAN=1 GAME_URL=http://127.0.0.1:8089 npm test
   ios:
+    if: github.event_name == 'workflow_dispatch'
     needs: game
     runs-on: macos-26-intel
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

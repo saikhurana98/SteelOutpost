@@ -21,6 +21,7 @@ public class MainActivity extends Activity implements Plat {
         pool = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
         int[] r = {R.raw.click, R.raw.shot, R.raw.rocket, R.raw.boom, R.raw.built, R.raw.win, R.raw.lose, R.raw.error};
         for (int i = 0; i < r.length; i++) snd[i] = pool.load(this, r[i], 1);
+        Net.factory = RoomNet::new;
         game = new Game(this); view = new GameView(this, game); view.pen.assets = getAssets(); setContentView(view); full();
     }
     void full() { view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY); }
@@ -34,13 +35,6 @@ public class MainActivity extends Activity implements Plat {
     public void save(String k, int v) { prefs.edit().putInt(k, v).apply(); }
     public void sound(int id, float v) { pool.play(snd[id], v, v, 1, 0, 1); }
     public String device() { return prefs.getString("playerName", "Player"); }
-    public void wan() {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://steeloutpost.makesomething.in/?wan")));
-        } catch (ActivityNotFoundException e) {
-            android.widget.Toast.makeText(this, "Open steeloutpost.makesomething.in in a browser", android.widget.Toast.LENGTH_LONG).show();
-        }
-    }
     public void rename() {
         final android.widget.EditText field = new android.widget.EditText(this);
         field.setSingleLine(true);

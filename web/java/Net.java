@@ -7,6 +7,7 @@ import org.teavm.jso.JSBody;
 public class Net {
     public static final boolean ROOMS = true;
     public static final int OFF=0, WAITING=1, CONNECTING=2, ON=3, FAILED=4, LOST=5;
+    static Net create() { return new Net(); }
     static Net current;
     int state = OFF;
     Object server;
@@ -38,7 +39,11 @@ public class Net {
     @JSBody(script="globalThis.rooms.close();")
     static native void disconnect();
     @JSBody(script="return globalThis.rooms.code;")
-    public static native String myIp();
+    public static native String room();
+    @JSBody(script="return globalThis.rooms.address;")
+    public static native String address();
+    @JSBody(script="globalThis.rooms.editAddress();")
+    public static native void editAddress();
     @JSBody(script="return !!globalThis.rooms.url;")
     public static native boolean available();
 
@@ -52,8 +57,6 @@ public class Net {
     }
     @JSBody(script="return globalThis.rooms.lan;")
     public static native boolean lan();
-    @JSBody(params={"local","watch"}, script="globalThis.rooms.select(local,watch);")
-    public static native void select(boolean local, boolean watch);
     @JSBody(params={"value"}, script="globalThis.rooms.playing(value);")
     public static native void playing(boolean value);
     @JSBody(params={"watching"}, script="globalThis.rooms.browse(watching);")

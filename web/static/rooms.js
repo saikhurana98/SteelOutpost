@@ -1,31 +1,23 @@
 "use strict";
 globalThis.rooms = (() => {
-  let Frame, Kind, instance, socket, directory, listingTimer, watchNext=false;
-  const native = location.protocol==="outpost:";
-  const wan = globalThis.outpostRelay ?? (globalThis.localGames ? "wss://steeloutpost.makesomething.in/ws" :
-    (location.protocol==="https:" ? "wss://" : "ws://")+location.host+"/ws");
+  let Frame, Kind, instance, socket, directory, listingTimer;
+  const url = globalThis.outpostRelay ?? (location.protocol==="https:" ? "wss://" : "ws://")+location.host+"/ws";
   const lanDialog=document.querySelector("#lan");
   const address=document.querySelector("#address");
   const error=document.querySelector("#error");
   function choose(host) {
-    if(host!=="steeloutpost.local" && !/^(?:10[.]|192[.]168[.]|172[.](?:1[6-9]|2[0-9]|3[01])[.]|127[.])/.test(host)) {
+    if(!/^(?:10[.]|192[.]168[.]|172[.](?:1[6-9]|2[0-9]|3[01])[.]|127[.])/.test(host)) {
       error.textContent="Use a private IPv4 address."; return;
     }
-    if(host!=="steeloutpost.local" && (host.split(".").length!==4 ||
+    if((host.split(".").length!==4 ||
        host.split(".").some(s=>!/^(0|[1-9][0-9]{0,2})$/.test(s) || Number(s)>255))) {
       error.textContent="Check the four numbers in the IP."; return;
     }
     lanDialog.close();
-    if(native) {
-      rooms.lan=true;
-      rooms.url="ws://"+host+":8089/ws";
-      if(watchNext) instance.watchMenu();
-    } else {
-      location.assign("http://"+host+":8089/"+(watchNext ? "?watch" : "?lan"));
-    }
+    rooms.address=host;
+    if(socket?.readyState===1) socket.send(Frame.encode({kind:Kind.ADDRESS,address:host}).finish());
   }
   lanDialog.onsubmit=e=>{e.preventDefault(); choose(address.value.trim());};
-  document.querySelector("#auto").onclick=()=>choose("steeloutpost.local");
   document.querySelector("#dismiss").onclick=()=>lanDialog.close();
   const empty=new Int8Array(0);
   function notify(id,type,bytes=empty) { instance.network(id,type,bytes); }
@@ -35,21 +27,14 @@ globalThis.rooms = (() => {
     socket.send(Frame.encode({kind,peer,payload,room}).finish());
   }
   return {
-    lan:!!globalThis.localGames,
-    url: globalThis.localGames ? "ws://"+location.host+"/ws" : wan,
-    select(local, watch=false) {
-      watchNext=watch;
-      if(local) {
-        error.textContent=""; lanDialog.showModal();
-      } else if(!native && globalThis.localGames) {
-        location.assign("https://steeloutpost.makesomething.in/"+(watchNext ? "?watch" : "?wan"));
-      } else {
-        this.lan=false; this.url=wan;
-        if(watchNext) queueMicrotask(()=>instance.watchMenu());
-      }
+    lan:location.search==="?lan" || (!!globalThis.localGames && location.search!=="?wan"),
+    url, address:null,
+    editAddress() {
+      address.value=this.address || "";
+      error.textContent="";
+      lanDialog.showModal();
     },
     browse(watching) {
-      if(!this.lan) return;
       this.close();
       const ws=directory=new WebSocket(this.url);
       ws.binaryType="arraybuffer";
@@ -61,11 +46,11 @@ globalThis.rooms = (() => {
         if(msg.kind!==Kind.LISTING) return;
         instance.listing("","");
         for(const m of msg.matches) if(watching || !m.playing)
-          instance.listing(m.code,m.name+(m.playing ? " · Live" : " · Lobby"));
+          instance.listing(m.code+"@"+m.address,m.name+(m.playing ? " · Live" : " · Lobby"));
       };
       ws.onclose=()=>{if(directory===ws){clearInterval(listingTimer);instance.listing("","");}};
     },
-    playing(on) { if(this.lan) emit(on ? Kind.STARTED : Kind.WAITING); },
+    playing(on) { this.live=on; emit(on ? Kind.STARTED : Kind.WAITING); },
     code:null, ping:-1,
     async init(game) {
       instance=game;
@@ -75,6 +60,8 @@ globalThis.rooms = (() => {
     },
     connect(code) {
       this.close();
+      this.live=false;
+      this.address=globalThis.outpostIP || null;
       const ws=socket=new WebSocket(this.url);
       ws.binaryType="arraybuffer";
       let sequence=0, timer;
@@ -88,7 +75,10 @@ globalThis.rooms = (() => {
       this.ping=-1;
       ws.onopen=()=>{
         if(socket!==ws) return;
-        ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,room:code,name:outpost.name()}).finish());
+        const byIP=code.includes(".");
+        ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,room:byIP ? "" : code,
+          address:byIP ? code : this.address,name:outpost.name()}).finish());
+        if(this.live) emit(Kind.STARTED);
         probe();
         timer=setInterval(probe,2000);
       };
@@ -102,7 +92,7 @@ globalThis.rooms = (() => {
               probes.delete(msg.sequence);
             }
             break;
-          case Kind.CREATED: this.code=msg.room; notify(0,0); break;
+          case Kind.CREATED: this.code=msg.room; this.address=msg.address || this.address; notify(0,0); break;
           case Kind.CONNECTED: notify(msg.peer,1); break;
           case Kind.DATA: notify(msg.peer,2,new Int8Array(msg.payload)); break;
           case Kind.LEFT: notify(msg.peer,3); break;

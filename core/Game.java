@@ -13,6 +13,8 @@ public class Game {
     // Spectators have a protocol slot outside the playable range. me is only a camera reference for them.
     static final int VIEWER = World.N;
     boolean watching;
+    boolean local = Net.lan();
+    final String[] listed = new String[4];
     int speed = 1;
     final Plat p; public int screen = MENU; public float vw = 1280; final Scene scene = new Scene(this);
     public World w; public int me; public int level; boolean battle, guest; public Setup su = new Setup(); Net net; final ArrayList<Net.Peer> peers = new ArrayList<Net.Peer>();
@@ -54,20 +56,20 @@ public class Game {
     void closeNet() { if (net != null) { for (Net.Peer q : peers) q.quit(true); net.close(); net = null; } peers.clear(); p.multicast(false); }
     void openLobby() {
         battle = true; guest = false; over = false; me = 0; w = null; screen = LOBBY; for (int i = 0; i < World.N; i++) if (su.kind[i] == Setup.HUMAN) su.kind[i] = Setup.PC; su.kind[0] = Setup.HUMAN; su.name[0] = me(); newMap();
-        net = new Net(); p.multicast(true); net.host(p.device());
+        net = Net.create(); p.multicast(true); net.host(p.device());
     }
     void newMap() { su.seed = 101 + new Random().nextInt(900); }
     void startBattle() {
         if (su.count(0) == 0 || su.count(1) == 0) { say("Each team needs at least one player"); snd(Plat.ERROR, .6f); return; }
         Setup g = new Setup(); g.seed = su.seed; g.style = su.style; g.hard = su.hard; g.boss = su.boss && su.bossOk(); for (int i = 0; i < World.N; i++) { g.kind[i] = su.plays(i) ? su.kind[i] : Setup.CLOSED; g.name[i] = su.name[i]; }
         if (watching) { g.kind[0] = Setup.PC; g.name[0] = ""; }
-        Net.playing(true);
+        net.playing(true);
         for (Net.Peer q : peers) if (q.named) q.send(setupMsg('S', g, q.slot));
         World nw = Level.battle(g); nw.recordNet = !peers.isEmpty(); begin(nw, me); if (!watching && !peers.isEmpty()) say("Fight together!");
     }
     static byte[] setupMsg(int c, Setup s, int slot) { try { ByteArrayOutputStream bo = new ByteArrayOutputStream(); DataOutputStream o = new DataOutputStream(bo); o.writeByte(c); o.writeByte(slot); s.write(o); return bo.toByteArray(); } catch (IOException e) { return new byte[]{'P'}; } }
     /** after a battle: everyone returns to the lobby, still connected */
-    void toLobby() { w = null; over = false; paused = false; screen = LOBBY; if (guest) return; if (net == null) { openLobby(); return; } Net.playing(false); newMap(); dirty = true; }
+    void toLobby() { w = null; over = false; paused = false; screen = LOBBY; if (guest) return; if (net == null) { openLobby(); return; } net.playing(false); newMap(); dirty = true; }
     void leave() {
         if (watching) { if (guest) su = new Game(p).su; closeNet(); w = null; guest = watching = false; screen = MULTI; return; }
         if (!battle) { closeNet(); w = null; screen = LEVELS; return; }
@@ -179,10 +181,10 @@ public class Game {
             if (in && !watching && w.team(0) + w.team(1) == 2) { w.winner = World.side(me); say("The other player left"); return; }
             if (over && screen == PLAY) return; // keep the result on screen
             boolean j = screen == JOIN; closeNet(); w = null; guest = false; su = new Game(p).su;
-            if (j && !bye) { say(Net.ROOMS ? "Could not join. Check the room code and connection." : "Could not connect. Check Wi-Fi, address, and that all phones have the same version"); msgT = 6; search(); } else { screen = MULTI; say(j ? "That game is full or already started" : lost && !bye ? "Connection lost. The battle has ended" : "The host left. The battle has ended"); msgT = 5; }
+            if (j && !bye) { say(!local ? "Could not join. Check the room code and connection." : "Could not connect. Check Wi-Fi, address, and that all phones have the same version"); msgT = 6; search(); } else { screen = MULTI; say(j ? "That game is full or already started" : lost && !bye ? "Connection lost. The battle has ended" : "The host left. The battle has ended"); msgT = 5; }
         }
     }
-    void search() { screen = JOIN; net = new Net(); p.multicast(true); net.search(watching); }
+    void search() { screen = JOIN; net = Net.create(); p.multicast(local); if (local) net.search(watching); }
 
     // ---------------------------------------------------------------- commands (local or sent to the host)
     void remote(DataInputStream i, int t) throws IOException { // always acts for the sender's own place
@@ -304,8 +306,12 @@ public class Game {
         if (id >= 200 && id < 300) { int t = id - 200; String e = w.canBuild(me, t); if (e != null) { say(e); return; } placing = t; suggest(t, World.B_SIZE[t]); return; }
         if (id == 310) { group = 1 - group; return; } if (id == 311) { many = many == 1 ? 5 : many == 5 ? 10 : 1; return; }
         if (id >= 300 && id < 400) { doHire(id - 300); return; }
-        if (id >= 500 && id < 600) { int k = id - 500; if (k == 11) { if (ip.length() > 0) ip = ip.substring(0, ip.length() - 1); } else if (ip.length() < (Net.ROOMS ? 6 : 15) && (!Net.ROOMS || k != 10)) ip += k == 10 ? "." : "" + k; return; }
-        if (id >= 600 && id < 700) { ArrayList<String> l = new ArrayList<String>(net.found.keySet()); Collections.sort(l); if (id - 600 < l.size()) join(l.get(id - 600)); return; }
+        if (id >= 500 && id < 600) { int k = id - 500; if (k == 11) { if (ip.length() > 0) ip = ip.substring(0, ip.length() - 1); } else if (ip.length() < (local ? 15 : 6) && (local || k != 10)) ip += k == 10 ? "." : "" + k; return; }
+        if (id >= 600 && id < 604) {
+            String key = listed[id - 600];
+            if (key != null && net.found.containsKey(key)) connect(key.split("@")[0]);
+            return;
+        }
         if (id >= 700 && id < 700 + World.N) { place(id - 700); return; }
         switch (id) {
             case 1: screen = LEVELS; break;
@@ -317,16 +323,13 @@ public class Game {
             case 14: if (!on) break; watching = false; for (int i = 1; i < World.N; i++) { su.kind[i] = i < 3 ? Setup.OPEN : Setup.PC; p.save("place" + i, su.kind[i]); } openLobby(); break;
             case 17: p.rename(); break;
             case 18: case 19:
-                if (Net.ROOMS) {
-                    boolean keepWatching = screen == JOIN && watching;
-                    if (screen == JOIN && !keepWatching) back();
-                    Net.select(id == 18, keepWatching);
-                } else if (id == 19) p.wan();
+                local = id == 18;
+                if (screen == JOIN) { closeNet(); ip = ""; msgT = 0; search(); }
                 break;
+            case 49: if (net != null && !guest) net.editAddress(); break;
             case 15: watching = true; openLobby(); break;
             case 16: case 7:
-                if (!Net.available()) say(Net.ROOMS ? "This build has no room server" : "Connect to Wi-Fi first");
-                else { watching = id == 16; ip = Net.ROOMS ? "" : guessIp(); search(); }
+                watching = id == 16; ip = ""; search();
                 break;
             case 37: overview(); break;
             case 38: case 39:
@@ -373,16 +376,25 @@ public class Game {
         su.kind[i] = su.kind[i] == Setup.PC ? Setup.CLOSED : su.kind[i] == Setup.CLOSED ? Setup.OPEN : Setup.PC; p.save("place" + i, su.kind[i]); dirty = true;
     }
     void join(String a) {
-        if (Net.ROOMS) {
+        if (!local) {
             if (!a.matches("[0-9]{6}")) { say("Enter a six-digit room code"); return; }
-            if (net != null) net.close();
-            net = new Net(); net.join(a); return;
+            connect(a); return;
         }
         String[] q = a.split("\\."); boolean ok = q.length == 4 && !a.endsWith("."); if (ok) for (String s : q) try { int v = Integer.parseInt(s); if (v < 0 || v > 255) ok = false; } catch (NumberFormatException e) { ok = false; }
         if (!ok) { say("Address looks wrong. Example 192.168.1.5"); return; }
-        if (net != null) net.close(); net = new Net(); p.multicast(true); net.join(a);
+        // Direct UDP results take precedence over the relay on Android.
+        String target = a;
+        if (net != null && !net.found.containsKey(a)) {
+            for (String key : net.found.keySet()) if (key.endsWith("@" + a)) {
+                if (!target.equals(a)) { say("Multiple games here. Choose a host from the list."); return; }
+                target = key.split("@")[0];
+            }
+        }
+        connect(target);
     }
-    static String guessIp() { String m = Net.myIp(); return m == null ? "192.168." : m.substring(0, m.lastIndexOf('.') + 1); }
+    void connect(String target) {
+        closeNet(); msgT = 0; net = Net.create(); net.join(target);
+    }
     void suggest(int t, int s) { // first valid place near the base
         World.Building h = w.hq(me); float bd = 1e9f; px = left() ? 8 : w.W - 9; py = w.hqY(me) + 1; float d0 = t == World.TOWER ? w.Z - 6 : 3, gx = w.hqX(me) + 1.5f + (left() ? d0 : -d0), gy = w.hqY(me) + 1.5f;
         for (int y = 0; y < w.H; y++) for (int x = 0; x < w.W; x++) if (w.canPlace(me, t, x, y) == null) { float d = Math.abs(x + s / 2f - gx) + Math.abs(y + s / 2f - gy); if (d < bd) { bd = d; px = x; py = y; } }
@@ -419,18 +431,18 @@ public class Game {
             float k = Math.max(vw / 1600, 1), iw = vw / k, ih = 720 / k; g.img(Gfx.MENU, (1600 - iw) / 2, (720 - ih) / 2, iw, ih, 0, 0, vw, 720, 0, 1); if (screen != MENU) { g.color(0xB0141A14); g.rect(0, 0, vw, 720); }
             if (screen == MENU) menu(); else if (screen == LEVELS) levels(); else if (screen == HELP) help(); else if (screen == MULTI) multi(); else if (screen == LOBBY) lobby(); else joinScreen();
         }
-        if (Net.ROOMS && net != null && (screen == LOBBY || screen == PLAY)) {
-            int ms = Net.ping();
-            if (!guest && screen == PLAY && Net.myIp() != null) {
+        if (net != null && net.ping() != -3 && (screen == LOBBY || screen == PLAY)) {
+            int ms = net.ping();
+            if (!guest && screen == PLAY && net.room() != null) {
                 g.color(0xED101510); g.rrect(14, TOP + 109, 168, 40, 10);
-                g.color(INK); g.text("ROOM  " + Net.myIp(), 98, TOP + 129, 21, 1, 155);
+                g.color(INK); g.text("ROOM  " + net.room(), 98, TOP + 129, 21, 1, 155);
             }
             float x = screen == LOBBY ? vw - 120 : 98, y = screen == LOBBY ? 60 : TOP + 82;
             g.color(0xED101510); g.rrect(x - 84, y - 20, 168, 40, 10);
             g.color(pingColour(ms));
             g.text(ms == -2 ? "OFFLINE" : ms < 0 ? "PING …" : "PING  " + ms + " ms", x, y, 22, 1, 155);
         }
-        if (msgT > 0 && msg.length() > 0) { float y = screen == PLAY ? 720 - BAR - 36 : screen == LOBBY ? 512 : 676, tw = Math.min(vw - 80, msg.length() * 14.5f + 56); g.color(0xF0101510); g.rrect(vw / 2 - tw / 2, y - 25, tw, 50, 14); g.color(INK); g.text(msg, vw / 2, y, 27, 1, tw - 28); }
+        if (msgT > 0 && msg.length() > 0) { float y = screen == PLAY ? 720 - BAR - 36 : screen == LOBBY && !guest ? 452 : screen == LOBBY ? 512 : 676, tw = Math.min(vw - 80, msg.length() * 14.5f + 56); g.color(0xF0101510); g.rrect(vw / 2 - tw / 2, y - 25, tw, 50, 14); g.color(INK); g.text(msg, vw / 2, y, 27, 1, tw - 28); }
     }
     static int pingColour(int ms) {
         return ms < 0 ? DIM : ms < 100 ? 0xFF83EB89 : ms > 500 ? 0xFFFF7474 : 0xFFFFD34F;
@@ -463,15 +475,15 @@ public class Game {
         for (int i = 0; i < a.length; i += 2) { float y = 142 + i / 2 * 64; plate("panel", x, y - 31, m, 62); boolean r = i >= 2 && i <= 6; if (r) Scene.icon(g, Scene.ICON + i / 2 - 1, x + 36, y - 2, 40, 0, 1); g.color(r ? RC[i / 2 - 1] : GOLD); g.text(a[i], x + (r ? 64 : 22), y - 2, 27, 0, r ? 100 : 140); g.color(INK); g.text(a[i + 1], x + 176, y - 2, 27, 0, m - 200); }
     }
     void multi() {
-        title(Net.lan() ? "LAN BATTLES" : "WAN BATTLES"); btn(17, vw - 226, 18, 204, 86, me(), "Rename device", true, false); float cx = vw / 2;
+        title(local ? "LAN BATTLES" : "WAN BATTLES"); btn(17, vw - 226, 18, 204, 86, me(), "Rename device", true, false); float cx = vw / 2;
         boolean online = !Net.ROOMS || Net.available();
         btn(6, cx - 460, 130, 450, 122, "NEW BATTLE", "Choose teams and map", true, true);
-        btn(7, cx + 10, 130, 450, 122, "JOIN A FRIEND", Net.lan() ? "Discover local games" : "Enter room code", online, false);
+        btn(7, cx + 10, 130, 450, 122, "JOIN A FRIEND", local ? "Discover local games" : "Enter room code", online, false);
         btn(15, cx - 460, 266, 450, 122, "WATCH AI", "Set up a computer battle", true, false);
-        btn(16, cx + 10, 266, 450, 122, "WATCH LIVE", Net.lan() ? "Browse LAN games" : "Watch by WAN code", online, false);
+        btn(16, cx + 10, 266, 450, 122, "WATCH LIVE", local ? "Browse LAN games" : "Watch by WAN code", online, false);
         btn(14, cx - 460, 402, 920, 112, "3 PEOPLE VS 5 PC", "You and two friends against five PC players", online, false);
-        btn(18, cx - 460, 540, 450, 112, "LAN", Net.ROOMS ? "Auto discover or enter IP" : "Wi-Fi or hotspot", true, Net.lan());
-        btn(19, cx + 10, 540, 450, 112, "WAN", Net.ROOMS ? "Online room codes" : "Play online in browser", true, !Net.lan());
+        btn(18, cx - 460, 540, 450, 112, "LAN", "Auto discover or enter IP", true, local);
+        btn(19, cx + 10, 540, 450, 112, "WAN", "Enter a room ID", true, !local);
     }
     void lobby() {
         title((watching ? "SPECTATOR   " : "") + su.count(0) + " VS " + su.count(1)); float cw = Math.min(560, (vw - 150) / 2), xl = vw / 2 - 55 - cw, xr = vw / 2 + 55;
@@ -483,25 +495,47 @@ public class Game {
                 int c1 = me1 ? DARK : off ? OFF : INK, c2 = me1 ? 0xFF4A3410 : off ? OFF : DIM; g.color(c1); if (slim) { g.text(n, x + 74, cy, 27, 0, cw * .4f); g.color(c2); g.text(d, x + 84 + cw * .37f, cy, 22, 0, cw * .32f); } else { g.text(n, x + 104, y + 32, 30, 0, cw - 220); g.color(c2); g.text(d, x + 104, y + 64, 23, 0, cw - 220); }
                 if (!guest && q != Setup.HUMAN) { g.color(off ? OFF : GOLD); g.text("CHANGE", x + cw - 18, cy, slim ? 20 : 22, 2, 90); } } }
         g.color(0xFF000000); g.text("VS", vw / 2 + 2, 322, 54, 1, 100); g.color(GOLD); g.text("VS", vw / 2, 320, 54, 1, 100);
-        plate("panel", xl, 476, 2 * cw + 110, 76); String m = Net.myIp(); g.color(INK); if (msgT <= 0) g.text(guest ? watching ? "Watching • Waiting for the host to start" : "Tap a place that has no person to change your seat." : Net.ROOMS ? m == null ? "Local game • Computer players available" : "Room code   " + m + "     •     Share to play or watch" : m == null ? "No Wi-Fi: only you and PC players. Turn on Wi-Fi or hotspot for friends." : "Friends: TEAM BATTLE, then JOIN A FRIEND. Address: " + m, vw / 2, 512, 27, 1, 2 * cw + 70);
+        plate("panel", xl, 476, 2 * cw + 110, 76);
+        g.color(INK);
+        if (guest) {
+            if (msgT <= 0) g.text(watching ? "Watching • Waiting for the host to start" : "Tap a place that has no person to change your seat.", vw / 2, 512, 27, 1, 2 * cw + 70);
+        } else {
+            String code = net.room(), addr = net.address();
+            String share = code != null ? "ROOM  " + code : net.ping() < -1 ? "WAN offline" : "Getting room ID…";
+            g.color(GOLD); g.text(share, xl + cw / 2, 512, 32, 1, cw - 25);
+            String lan = addr == null ? (Net.ROOMS ? "Set LAN IP" : "No Wi-Fi") : "LAN  " + addr;
+            if (Net.ROOMS) btn(49, xr, 480, cw - 8, 68, lan, null, true, false);
+            else { g.color(INK); g.text(lan, xr + cw / 2, 512, 28, 1, cw - 25); }
+        }
         float bw = (2 * cw + 110 + 10) / 4, y = 562, h = 128; boolean ok = su.bossOk(), bo = su.boss && ok; btn(8, xl, y, bw - 10, h, STY[su.style], guest ? "Map" : "Map: tap to change", !guest, false); btn(10, xl + bw, y, bw - 10, h, Level.HARD[su.hard], guest ? "Enemy PC" : "Enemy PC: tap to change", !guest, false);
         btn(11, xl + 2 * bw, y, bw - 10, h, bo ? "BOSS TANKS ON" : "NO BOSS TANKS", !ok ? "Only against a PC team" : guest ? "Boss" : "Tap to change", !guest && ok, false); boolean go = su.count(0) > 0 && su.count(1) > 0; btn(12, xl + 3 * bw, y, bw - 10, h, guest ? "WAITING" : "START", guest ? "The host starts" : watching ? "Watch battle" : peersNamed(), !guest && go, !guest && go);
     }
     String peersNamed() { int n = su.humans(0) + su.humans(1); return n == 1 ? "1 person" : n + " people"; }
     void joinScreen() {
-        title(watching ? Net.lan() ? "WATCH LIVE  •  LAN" : "WATCH LIVE  •  WAN" : "JOIN A FRIEND"); float l = Math.max(30, vw / 2 - 600), r = Math.min(vw / 2 + 20, vw - 578); int n = 0;
+        title(watching ? local ? "WATCH LIVE  •  LAN" : "WATCH LIVE  •  WAN" : "JOIN A FRIEND"); float l = Math.max(30, vw / 2 - 600), r = Math.min(vw / 2 + 20, vw - 578); int n = 0;
         if (net != null && net.link != null) { g.color(INK); g.text("Connecting...", vw / 2, 360, 44, 1, 800); return; }
-        g.color(INK); g.text(Net.lan() ? "Local games" : "Enter the host’s six-digit code", l, 150, 30, 0, 560);
-        if (net != null) { ArrayList<String> k = new ArrayList<String>(net.found.keySet()); Collections.sort(k); for (String s : k) if (n < 4) { btn(600 + n, l, 185 + n * 108, Math.min(540, vw / 2 - 50), 96, net.found.get(s), s, true, true); n++; } }
-        if (n == 0 && Net.lan()) { g.color(DIM); g.text("Searching" + "...".substring(0, 1 + (int) (clock * 2) % 3), l, 215, 28, 0, 560); }
-        g.color(INK); g.text(Net.ROOMS ? "Room code" : "Or type the address", r, 150, 30, 0, 500); plate("panel", r, 178, 404, 78); g.color(INK); g.text(ip + ((int) (clock * 2) % 2 == 0 ? "_" : ""), r + 22, 214, 38, 0, 366);
-        if (Net.ROOMS && watching) {
-            btn(18, l, 620, 236, 70, "WATCH LAN", null, true, Net.lan());
-            btn(19, l + 244, 620, 236, 70, "WATCH WAN", null, true, !Net.lan());
-        } else if (Net.ROOMS && Net.lan()) btn(18, l, 620, 480, 70, "CHANGE LAN SERVER", null, true, false);
+        g.color(INK); g.text(local ? "Local games" : "Enter the host’s six-digit code", l, 150, 30, 0, 560);
+        Arrays.fill(listed, null);
+        if (local && net != null) {
+            ArrayList<String> keys = new ArrayList<>(net.found.keySet()); Collections.sort(keys);
+            for (String key : keys) {
+                String name = net.found.get(key);
+                if (name == null || n == listed.length) continue;
+                String[] parts = key.split("@", -1);
+                String addr = parts[parts.length-1];
+                if (parts.length > 1 && net.found.containsKey(addr)) continue;
+                if (keys.size() > listed.length && !ip.isEmpty() && !addr.startsWith(ip)) continue;
+                listed[n] = key;
+                btn(600 + n, l, 185 + n * 108, Math.min(540, vw / 2 - 50), 96, name, addr.isEmpty() ? "Local game" : addr, true, true); n++;
+            }
+        }
+        if (n == 0 && local) { g.color(DIM); g.text("Searching" + "...".substring(0, 1 + (int) (clock * 2) % 3), l, 215, 28, 0, 560); }
+        g.color(INK); g.text(local ? "Or enter host IP" : "Room code", r, 150, 30, 0, 500); plate("panel", r, 178, 404, 78); g.color(INK); g.text(ip + ((int) (clock * 2) % 2 == 0 ? "_" : ""), r + 22, 214, 38, 0, 366);
+        btn(18, l, 620, 236, 70, watching ? "WATCH LAN" : "JOIN LAN", null, true, local);
+        btn(19, l + 244, 620, 236, 70, watching ? "WATCH WAN" : "JOIN WAN", null, true, !local);
         btn(9, r + 414, 176, 150, 82, watching ? "WATCH" : "JOIN", null, true, false);
         String[] kk = {"1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "DEL"}; int[] v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11};
-        for (int i = 0; i < 12; i++) if (!Net.ROOMS || i != 9) btn(500 + v[i], r + i % 3 * 138, 268 + i / 3 * 94, 132, 88, kk[i], null, true, false);
+        for (int i = 0; i < 12; i++) if (local || i != 9) btn(500 + v[i], r + i % 3 * 138, 268 + i / 3 * 94, 132, 88, kk[i], null, true, false);
     }
 
     // ---- in battle

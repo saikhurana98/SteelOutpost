@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import WebKit
 
 /// Serve only resources bundled with this app. The campaign and AI simulation
@@ -6,6 +7,7 @@ import WebKit
 final class BundleServer: NSObject, WKURLSchemeHandler {
     let root: URL
     private let mime = ["html": "text/html", "js": "text/javascript", "wasm": "application/wasm",
+                        "webmanifest": "application/manifest+json", "png": "image/png",
                         "proto": "text/plain", "webp": "image/webp", "wav": "audio/wav"]
 
     init(root: URL) { self.root = root.standardizedFileURL }
@@ -30,11 +32,28 @@ final class BundleServer: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 
+    private static func wifiAddress() -> String {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return "" }
+        defer { freeifaddrs(first) }
+        var item = head
+        while let entry = item?.pointee {
+            item = entry.ifa_next
+            guard String(cString: entry.ifa_name) == "en0", let addr = entry.ifa_addr,
+                  addr.pointee.sa_family == AF_INET else { continue }
+            var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+                return String(cString: buffer)
+            }
+        }
+        return ""
+    }
+
     @MainActor
     static func makeView(root: URL) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleServer(root: root), forURLScheme: "outpost")
-        let relay = "globalThis.outpostRelay = 'wss://steeloutpost.makesomething.in/ws';"
+        let relay = "globalThis.outpostRelay = 'wss://steeloutpost.makesomething.in/ws'; globalThis.outpostIP = '\(wifiAddress())';"
         config.userContentController.addUserScript(WKUserScript(source: relay,
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)

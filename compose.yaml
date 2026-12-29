@@ -4,7 +4,10 @@ services:
     restart: unless-stopped
     ports:
       - "${LISTEN_HOST:-127.0.0.1}:8088:8080"
+      - "${LISTEN_HOST:-127.0.0.1}:8089:8089"
     environment:
+      LAN_PORT: 8089
+      TRUSTED_PROXY: "${TRUSTED_PROXY:-}"
       PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-http://127.0.0.1:8088}"
     read_only: true
     cap_drop: [ALL]
@@ -19,13 +22,6 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 5s
-  lan:
-    extends: game
-    profiles: [lan]
-    ports: !override
-      - "${LISTEN_HOST:-127.0.0.1}:8089:8080"
-    environment:
-      NETWORK_MODE: lan
   discovery:
     build: .
     profiles: [discovery]

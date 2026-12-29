@@ -16,6 +16,9 @@ public final class Web implements Gfx, Plat {
     @JSExport public static void pointer(int action, int id, float x, float y) {
         game.touch(action, id, x, y);
     }
+    @JSExport public static boolean showDisplayButton() {
+        return game.screen == Game.MENU || game.screen == Game.PLAY && (game.paused || game.over);
+    }
     @JSExport public static void back() { game.back(); }
     @JSExport public static void sleep() { game.sleep(); }
     @JSExport public static void wheel(float factor) {
@@ -45,7 +48,6 @@ public final class Web implements Gfx, Plat {
     public void rename() { editName(); }
     public void multicast(boolean on) {}
     public void exit() {}
-    public void wan() { Net.select(false, false); }
     @JSBody(params = {"argb"}, script = "globalThis.outpost.color(argb);")
     private static native void js_color(int argb);
     public void color(int argb) { js_color(argb); }
