@@ -12,8 +12,14 @@ stamp="out/$rev.local"
 if [[ -s "out/$rev.zip" && -s "out/$rev-iphoneos-unsigned.zip" && "$stamp" -nt request && "$stamp" -nt build.sh ]]; then exit 0; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 status() { echo "$(date -u '+%FT%TZ') $rev $*" | tee "$base/status"; }
-if ! ./build.sh --check >/dev/null 2>&1; then
-  grep -q "$rev waiting" status 2>/dev/null || status "waiting for Xcode and iOS SDKs"
+if ! ./build.sh --check >logs/preflight.log 2>&1; then
+  reason="Xcode and iOS SDKs"
+  if grep -qi 'license' logs/preflight.log; then
+    reason="the Xcode license to be accepted on this Mac"
+  elif grep -q '^Xcode ' logs/preflight.log; then
+    reason="Xcode first launch and iOS support"
+  fi
+  grep -Fq "$rev waiting for $reason" status 2>/dev/null || status "waiting for $reason"
   exit 0
 fi
 # Don't spin on a compiler error every two minutes. A new request retries it.

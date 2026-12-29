@@ -16,8 +16,8 @@ if [[ -z "${DEVELOPER_DIR:-}" ]]; then
 fi
 check_xcode() {
   [[ -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]] || { echo "Full Xcode required at $DEVELOPER_DIR"; return 1; }
-  xcodebuild -version && xcodebuild -checkFirstLaunchStatus &&
-    xcrun --sdk iphonesimulator --show-sdk-path && xcrun --sdk iphoneos --show-sdk-path
+  xcodebuild -version && xcrun --sdk iphonesimulator --show-sdk-path &&
+    xcrun --sdk iphoneos --show-sdk-path && xcodebuild -checkFirstLaunchStatus
 }
 check_xcode || { echo "Install Xcode and complete first launch with iOS support." >&2; exit 1; }
 if [[ "${1:-}" == --check ]]; then exit 0; fi
