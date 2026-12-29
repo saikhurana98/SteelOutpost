@@ -1,6 +1,6 @@
 # Steel Outpost
 
-**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.1.0/SteelOutpost-5.1.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
+**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.2.0/SteelOutpost-5.2.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
 
 Three paths connect your base to the enemy. Get the steel mill running, feed your army, then decide where to push. Commit everyone to the middle and a flanking force can walk straight into your base.
 
@@ -13,9 +13,9 @@ Play ten campaign missions, organize teams from **1 vs 1 to 3 vs 5**, or watch t
 | Goal | Where to go |
 | --- | --- |
 | Learn the game | **Levels → First Post**. Follow the prompts to build your economy and send out your first squad. |
-| Host online | **Team Battle → WAN → New Battle**. Share the six-digit room code and wait for friends before pressing **Start**. |
+| Host a match | **Team Battle → New Battle**. Share the six-digit room ID or your local IP. Wait for players before pressing **Start**. |
 | Join online | **Team Battle → WAN → Join a Friend**. Enter the code and choose your seat. |
-| Play locally | **Team Battle → LAN**. Choose **Auto discover** or **Use IP**, then create or join a game on the local server. |
+| Play locally | **Team Battle → LAN → Join a Friend**. Choose a nearby game or type the host’s Wi-Fi IP. |
 | Watch a friend | **Team Battle → Watch Live**. Choose **Watch LAN** for nearby games or **Watch WAN** for an online code. |
 | Watch the computer play | **Team Battle → Watch AI**. Choose a map, difficulty, team sizes and boss tanks, then press **Start**. |
 
@@ -30,6 +30,10 @@ Spectators can join an open lobby or a battle already in progress. Drag the map,
 | ![LAN spectator screen listing an active game and a lobby](docs/images/lan.jpg) | ![WAN spectator screen with the six-digit keypad](docs/images/wan.jpg) |
 
 **Ping** measures a round trip from your device to the room server every two seconds. Green is below 100 ms, yellow is 100–500 ms inclusive, and red is above 500 ms. The host runs the match, so keep that tab or app open and in the foreground.
+
+### Full screen
+
+Choose **Full screen** on the main menu or pause screen, or press **F** during play. Press **F** again to return. On iPhones without a browser fullscreen control, use **Safari → Share → Add to Home Screen**, launch the new icon, and rotate to landscape.
 
 ## Your first battle
 
@@ -51,13 +55,13 @@ Tap a soldier to select it, double-tap to select nearby units of that type, then
 
 | Client | Campaign and AI | Local multiplayer | Online multiplayer |
 | --- | --- | --- | --- |
-| Browser | WebAssembly GC | Local room server | Secure WebSockets |
-| iOS project | Bundled game in WKWebView | Local room server | Secure WebSockets |
-| Android app | Original Java game | Direct Wi-Fi or hotspot | Opens the browser client |
+| Browser | WebAssembly GC | Nearby games or host IP via relay | Secure WebSockets |
+| iOS project | Bundled game in WKWebView | Nearby games or host IP via relay | Secure WebSockets |
+| Android app | Original Java game | Direct Wi-Fi or hotspot | In-app room ID |
 
-The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.1.0 installs alongside the original Android game and keeps its progress separately.
+The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.2.0 installs alongside the original Android game and keeps its progress separately.
 
-Browser and iOS players can share a room on the same server. Android's direct Wi-Fi rooms use a separate protocol. To join a browser or iOS match from Android, open the web client and select the same network.
+Android, browser and iOS clients can play together. Android hosts also accept direct Wi-Fi connections without internet. A browser may hide the host’s private address. In that case, choose **Set LAN IP** in the host lobby to enable joining by IP. Discovery still works without typing an address.
 
 See the **[multiplayer guide](docs/multiplayer.md)** for room discovery, IP addresses and troubleshooting.
 

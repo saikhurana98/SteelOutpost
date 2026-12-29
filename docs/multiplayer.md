@@ -4,30 +4,22 @@
 
 ![Team Battle with the WAN option selected, Watch Live, Watch AI and Rename device](images/network.jpg)
 
-## Pick a network
+## Create once, join either way
+
+Choose **Team Battle → New Battle**. The host runs the simulation and the lobby shows the room ID and LAN address. **LAN** and **WAN** select how you find a game. Players using each method can share the same match. **Watch AI** also creates a room.
 
 ### WAN
 
-Use WAN when players are on different networks. The host selects **New Battle** and shares the six digits displayed in the lobby. Players enter them under **Join a Friend** before the host starts. Spectators can enter them under **Watch Live → Watch WAN** at any time during the match.
+Choose **WAN → Join a Friend** or **Watch Live → Watch WAN**, enter the six digits and press **Join** or **Watch**. All three clients stay in the game. Join before the host presses **Start** to play. Spectators can arrive after the match starts. The host can read the code under the ping during play.
 
-The host can also find the code below the ping indicator during play. Anyone with the code can request a place or watch the match. Share it only with people you want to invite.
+### LAN
 
-### LAN in a browser or the iOS app
+1. Connect to the same Wi-Fi or hotspot. Select **LAN → Join a Friend** or **Watch Live → Watch LAN**.
+2. Choose the host from the automatically refreshed list, or enter the host’s IPv4 address on the keypad. For multiple games at one address, choose by name.
+3. On Android, direct discovery uses UDP 47812 and play uses TCP 47811. Android peers can play directly without internet. Online IDs require a connection to the relay.
+4. Browsers and iOS use a shared relay for nearby games. If a browser hides the host’s address, the host can press **Set LAN IP** and enter their own private Wi-Fi address. The relay uses this address to look up the room. It does not open a socket to the browser. For a local deployment, open [steeloutpost.local:8089](http://steeloutpost.local:8089/?lan) on the trusted network.
 
-A [LAN server](hosting.md#lan) must be running on the network. All participants should choose the same server.
-
-1. Open **Team Battle → LAN**.
-2. Choose **Auto discover** to use [steeloutpost.local](http://steeloutpost.local:8089/?lan). If multicast is unavailable, enter the LAN server's private IPv4 address and choose **Use IP**. Enter only the address, without a port or URL prefix.
-3. Host with **New Battle** or use **Join a Friend** to see waiting games. The list refreshes every two seconds. If your game is outside the four visible results, use its room code.
-4. To watch, choose **Watch Live → Watch LAN**. The directory includes both **Lobby** and **Live** entries. You can also type the local room code.
-
-The browser opens the LAN server on port 8089. Local games stay on that server. A WAN code cannot open a LAN room. On networks that block multicast or route through a VPN, use the IP option. If a browser blocks a switch from HTTPS to local HTTP, open the LAN address directly on the trusted network.
-
-### Android direct Wi-Fi
-
-The native Android client searches the local network for another Android host. Connect the devices to the same Wi-Fi or hotspot. Choose the advertised host or enter the **host phone's IP** manually. Discovery uses UDP 47812 and matches use TCP 47811. Use matching builds for live spectators.
-
-For a browser-hosted match, choose **WAN** to open the web client. Within the web client, select **LAN** if the others are using a LAN server.
+**Visibility** — The relay lists games to clients on its private network or sharing a public IPv4 address or IPv6 /64. This is an estimate of proximity. Shared internet gateways can include other households. VPNs and different network routes can hide nearby games. Names, advertised LAN addresses and room IDs are visible to that group. Anyone with the ID can join a waiting game or watch.
 
 ## Set up a match
 
@@ -39,16 +31,16 @@ The host runs the simulation. When another player leaves a larger match, a compu
 
 ## Tips for spectators
 
-- **Watch LAN** and **Watch WAN** switch networks from the viewing screen. Select the desired local server or enter a WAN code.
+- **Watch LAN** and **Watch WAN** switch networks from the viewing screen. Pick a listed game, type the host IP or enter a WAN code.
 - **Map** fits the battlefield on screen. **Blue Base** and **Red Base** move to a surviving base. Use **+** and **−** to inspect a fight.
-- **Watch AI** creates a battle with a computer in the host's seat. Choose the network before starting to make the room available to other spectators. Playback returns to real time when someone joins.
+- **Watch AI** creates a battle with a computer in the host's seat. Playback returns to real time when someone joins.
 - **Leave** disconnects a viewer. If you hosted the AI match, leaving closes the room.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| No local games appear | Verify that the host chose LAN, then enter the relay IP manually. A running match only appears under Watch Live. |
+| No local games appear | Check Wi-Fi isolation and the host IP. If clients use different gateways, try the room ID. A running match only appears under Watch Live. |
 | Code rejected | Confirm both clients use the same relay and the host is still connected. Players must join before the start. |
 | Name or progress looks different | Browser storage is separate for each site, including a LAN hostname, a numerical IP and the WAN site. |
 | Low ping but a match stutters | Ping measures only the relay round trip. Check the host connection and keep the host in the foreground. |

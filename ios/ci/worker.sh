@@ -27,18 +27,41 @@ if [[ ! -s "work/$rev/target/web/classes.wasm" || ! -f "work/$rev/ready" ]]; the
   cd "$base"
 fi
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-if [[ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]] || ! xcrun --sdk iphonesimulator --show-sdk-path || ! xcodebuild -checkFirstLaunchStatus; then
-  grep -q "$rev waiting" status 2>/dev/null || status "waiting for Xcode with iOS support and first launch"
-  exit 0
-fi
-status "building iOS Simulator"
 cd "work/$rev"
-xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$base/derived" CODE_SIGNING_ALLOWED=NO build
-app="$base/derived/Build/Products/Debug-iphonesimulator/SteelOutpost.app"
+if [[ -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]] && xcrun --sdk iphonesimulator --show-sdk-path && xcodebuild -checkFirstLaunchStatus; then
+  status "building iOS Simulator with Xcode"
+  xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$base/derived" CODE_SIGNING_ALLOWED=NO build
+  app="$base/derived/Build/Products/Debug-iphonesimulator/SteelOutpost.app"
+  method="Xcode"
+else
+  # A locally approved simulator executable is reusable only for identical native inputs.
+  unset DEVELOPER_DIR
+  native="$base/template"
+  if [[ ! -x "$native/SteelOutpost.app/SteelOutpost" ]] ||
+      ! diff -qr ios/App "$native/App" || ! diff -qr ios/SteelOutpost.xcodeproj "$native/SteelOutpost.xcodeproj" ||
+      ! cmp -s ios/project.yml "$native/project.yml"; then
+    grep -q "$rev waiting" "$base/status" 2>/dev/null || status "waiting for Xcode with iOS support and first launch"
+    exit 0
+  fi
+  status "assembling local game with matching simulator executable"
+  app="$PWD/target/SteelOutpost.app"
+  ditto "$native/SteelOutpost.app" "$app"
+  ditto target/web "$app/web"
+  codesign --force --sign - --timestamp=none "$app"
+  codesign --verify --strict "$app"
+  method="cached simulator executable"
+fi
 test -s "$app/web/classes.wasm"
 ditto -c -k --keepParent "$app" "$base/out/$rev.tmp.zip"
 cd "$base"
 mv "out/$rev.tmp.zip" "out/$rev.zip"
 ln -sfn "$rev.zip" out/latest.zip
-status "built out/$rev.zip"
+status "built out/$rev.zip ($method)"
+# Keep the newest five successful workspaces and source archives.
+for old in $(ls -t out/*.zip | grep -E '^out/[0-9a-f]{40}\.zip$' | tail -n +6); do
+  id=$(basename "$old" .zip)
+  [[ "$id" != "$rev" ]] || continue
+  rm -rf "work/$id"
+  rm -f "$old" "queue/$id.tar" "logs/$id.log"
+done

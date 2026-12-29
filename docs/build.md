@@ -14,17 +14,17 @@ npm start
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). The default bind address is loopback. Maven writes the deployable game to `target/web/`. The relay loads assets into memory on startup, so restart it after rebuilding. Opening the HTML file directly bypasses the server and will not work.
 
-For local LAN development, start a separate process in another terminal.
+For local LAN development, replace the npm start command with the following to enable both listeners on one relay.
 
 ```sh
-NETWORK_MODE=lan PORT=8089 node web/server.mjs
+LAN_PORT=8089 node web/server.mjs
 ```
 
 Open [127.0.0.1:8089](http://127.0.0.1:8089) for the LAN directory. See [Hosting](hosting.md) to serve other devices.
 
 ## Browser tests
 
-With both processes running, use a separate terminal.
+With both listeners running, use a separate terminal.
 
 ```sh
 npx playwright install chromium webkit
@@ -64,6 +64,8 @@ Screenshots appear in `shots/`. The existing `TeamTest` exercises the Android-st
 
 ## iOS
 
+Local commits can use the [Mac build service](../ios/ci/README.md). GitHub Actions runs Xcode only on a manual workflow dispatch.
+
 Build the web client first. Open [SteelOutpost.xcodeproj](../ios/SteelOutpost.xcodeproj) in Xcode, select the **SteelOutpost** scheme and choose an iPhone simulator. The deployment target is iOS 18.4. The project includes `target/web` as a folder resource. Rebuild that folder when changing Java or browser code.
 
 ```sh
@@ -89,7 +91,7 @@ sdkmanager "platforms;android-35" "build-tools;35.0.0"
 ./build.sh
 ```
 
-The script runs AAPT2, javac, D8 and zipalign. It produces `build/SteelOutpost-unsigned.apk`. GitHub Actions performs the same build and uploads the unsigned artifact for inspection.
+The script downloads checksum-pinned protoc, protobuf-javalite and nv-websocket-client from Maven Central, generates bindings from the shared schema and runs AAPT2, javac, D8 and zipalign. Run `android/test/mixed.sh` with a local relay running to test an Android host with an online guest and a direct LAN viewer. It produces `build/SteelOutpost-unsigned.apk`. GitHub Actions performs the same build and uploads the unsigned artifact for inspection.
 
 ### Sign a release
 
@@ -102,11 +104,11 @@ The release maintainer signs locally. Keep the private key and password outside 
 
 ### Verify a download
 
-Download both release files into one directory. For version 5.1.0, run the following there.
+Download both release files into one directory. For version 5.2.0, run the following there.
 
 ```sh
-shasum -a 256 -c SteelOutpost-5.1.0.apk.sha256
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.1.0.apk
+shasum -a 256 -c SteelOutpost-5.2.0.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.2.0.apk
 ```
 
 The release certificate's SHA-256 fingerprint is `469b49e59e5737951c5ed2403a2c147a002d195527b9b689f8f445d9090cd180`.

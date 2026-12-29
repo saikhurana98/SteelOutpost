@@ -6,7 +6,7 @@ The server serves the game and relays binary WebSocket frames. Rooms live in mem
 
 ## Docker setup
 
-Use Docker Compose 2.24.4 or later for the `!override` tag in [compose.yaml](../compose.yaml). First [build the WebAssembly client](build.md#webassembly), then run the following from the repository root.
+Use Docker Compose with [compose.yaml](../compose.yaml). First [build the WebAssembly client](build.md#webassembly), then run the following from the repository root.
 
 ```sh
 docker compose up -d --build
@@ -18,19 +18,20 @@ The default configuration serves the WAN client on loopback. For a host with a r
 ```dotenv
 LISTEN_HOST=192.168.1.20
 PUBLIC_ORIGIN=https://game.example.org
+TRUSTED_PROXY=192.168.1.10
 ```
 
 | Service | Listen address | Role |
 | --- | --- | --- |
 | `game` | `LISTEN_HOST:8088` | WAN rooms behind your HTTPS proxy |
-| `lan` | `LISTEN_HOST:8089` | Local client, room codes and LAN-only directory |
+| `game` | `LISTEN_HOST:8089` | LAN listener sharing the same room registry |
 | `discovery` | UDP 5353 on the host | Optional multicast DNS responder for `steeloutpost.local` |
 
-Each game service runs as a non-root user with a read-only container filesystem. The optional discovery helper uses the host network to answer multicast on the configured IPv4 interface. Run one responder per multicast domain.
+The game service runs as a non-root user with a read-only container filesystem. The optional discovery helper uses the host network to answer multicast on the configured IPv4 interface. Run one responder per multicast domain.
 
 ## WAN
 
-Forward HTTPS and WebSocket upgrades for the same hostname to the game service. Set `PUBLIC_ORIGIN` to that HTTPS origin with no path or trailing slash. The relay checks the browser origin when opening `/ws`. Keep the LAN service private.
+Forward HTTPS and WebSocket upgrades for the same hostname to the game service. Set `PUBLIC_ORIGIN` to that HTTPS origin with no path or trailing slash. The relay checks the browser origin when opening `/ws`. Keep the LAN listener private. Set `TRUSTED_PROXY` to the exact proxy address seen by the relay and have it append the actual client address to `X-Forwarded-For`. Without that setting, HTTPS connections from a private proxy cannot browse rooms. Room IDs still work.
 
 For example, a Caddy proxy on the same machine can use this configuration with the loopback bind address.
 
@@ -40,23 +41,23 @@ game.example.org {
 }
 ```
 
-The browser uses the current site's WebSocket endpoint. For a fork, change the WAN shortcut in [rooms.js](../web/static/rooms.js), the iOS endpoint in [BundleServer.swift](../ios/App/BundleServer.swift) and the Android browser link in [MainActivity.java](../android/com/steeloutpost/game/MainActivity.java) to your own domain.
+The browser uses the current site's WebSocket endpoint. For a fork, change the iOS endpoint in [BundleServer.swift](../ios/App/BundleServer.swift) and the Android endpoint in [RoomNet.java](../android/com/steeloutpost/core/RoomNet.java) to your own domain.
 
 ## LAN
 
-Set `LISTEN_HOST` to the server's LAN IPv4 address. Start the LAN profile and, on a Linux host where multicast is available, the optional discovery profile.
+Use `WAN_PORT` to override the default port 8088. Set `LISTEN_HOST` to the server's LAN IPv4 address. Both listeners start together. On Linux with multicast, enable the discovery profile to advertise the LAN hostname.
 
 ```sh
-docker compose --profile lan --profile discovery up -d --build
-docker compose --profile lan --profile discovery ps
+docker compose --profile discovery up -d --build
+docker compose --profile discovery ps
 ```
 
-On another device on the same network, open [steeloutpost.local:8089](http://steeloutpost.local:8089/?lan) or enter the server IP in the game's LAN dialog. The hostname locates the relay. A separate directory request lists games on that relay. Manual IP entry skips multicast and still provides the live game list.
+On another device on the same network, open [steeloutpost.local:8089](http://steeloutpost.local:8089/?lan) or open the server’s private IP with port 8089 in a browser. The in-game LAN keypad takes a host device address. The LAN and WAN listeners share room IDs.
 
 - Use LAN mode only on a trusted network. It uses HTTP and WebSockets without TLS.
 - Restrict TCP 8089 to the local network. Keep it off the public reverse proxy.
 - Multicast discovery needs UDP 5353 on the same link. Guest Wi-Fi isolation, separate VLANs and VPNs may block it.
-- The browser and iOS LAN directory is separate from Android's direct Wi-Fi lobby.
+- Android combines direct Wi-Fi results with nearby relay listings. See [visibility and network limits](multiplayer.md#lan).
 
 ## Verify and update
 
@@ -64,7 +65,7 @@ On another device on the same network, open [steeloutpost.local:8089](http://ste
 curl -fsS https://game.example.org/healthz
 curl -fsS https://game.example.org/network.js
 curl -fsS http://192.168.1.20:8089/network.js
-docker compose --profile lan --profile discovery logs --tail 30
+docker compose --profile discovery logs --tail 30
 ```
 
 The health endpoint returns `ok`. The WAN configuration reports `localGames=false` and the LAN configuration reports `localGames=true`. Verify a real WebSocket session with the [browser tests](build.md#browser-tests).

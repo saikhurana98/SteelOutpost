@@ -3,7 +3,7 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "${LISTEN_HOST:-127.0.0.1}:8088:8080"
+      - "${LISTEN_HOST:-127.0.0.1}:${WAN_PORT:-8088}:8080"
       - "${LISTEN_HOST:-127.0.0.1}:8089:8089"
     environment:
       LAN_PORT: 8089

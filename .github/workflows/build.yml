@@ -70,6 +70,7 @@ jobs:
           path: target/web
       - run: npm ci --ignore-scripts
       - run: |
+          node web/rooms.test.mjs
           LAN_PORT=8089 node web/server.mjs &
           sleep 1
           npm test

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.0
+
+- Fixed missing host rooms. Every connected host registers one six-digit room ID on the shared relay, including Android hosts and AI battles. The host sees the ID even when a join notification appears.
+- Restored automatic LAN discovery alongside optional host IPv4 entry. Players see open lobbies. Spectators can also see live games.
+- Join or watch WAN rooms inside the Android app using WebSockets and Protocol Buffers. Direct Android Wi-Fi connections can share a match with online players.
+- Added a local Mac build queue for the iOS simulator and a manual Xcode workflow for native changes.
+- Toggle fullscreen from the main menu, the pause screen or the F key. Added a landscape Home Screen shortcut for mobile browsers.
+
 ## 5.1.0
 
 - Play the ten-mission campaign and team battles in a browser using WebAssembly. The iOS app bundles the same game and artwork.
