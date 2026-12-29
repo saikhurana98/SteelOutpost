@@ -50,6 +50,40 @@ try {
   const local=await open();
   assert.equal((await request(local,K.JOIN,{room:other.room})).kind,K.CONNECTED);
   console.log("PASS shared IDs in both directions, private IP lookup and network-scoped discovery");
+  // The same host can serve a legacy tablet, a patch-capable spectator
+  // and a late joiner that has no baseline yet.
+  const broadcaster=await open();
+  const game=await request(broadcaster,K.CREATE);
+  assert.equal(game.fanout,true);
+  const old=await open(), modern=await open(), late=await open();
+  for(const peer of [old,modern,late]) {
+    await request(peer,K.JOIN,{room:game.room,patches:peer!==old});
+  }
+  const setup=async (peer,id)=>{
+    const got=once(peer,"message",{signal:AbortSignal.timeout(2000)});
+    broadcaster.send(Frame.encode({kind:K.DATA,peer:id,payload:Buffer.from("S")}).finish());
+    await got;
+  };
+  await setup(old,1); await setup(modern,2);
+  const world=Buffer.alloc(800,0);
+  world[0]=87;
+  async function snapshot(peers,expected) {
+    const replies=peers.map(peer=>once(peer,"message",{signal:AbortSignal.timeout(2000)}));
+    broadcaster.send(Frame.encode({kind:K.SNAPSHOT,payload:world}).finish());
+    for(const [i,[bytes]] of (await Promise.all(replies)).entries()) {
+      const m=Frame.decode(bytes);
+      assert.equal(m.kind,expected[i]);
+      if(m.kind===K.DATA) assert.deepEqual(m.payload,world);
+      else assert(m.payload.length<30);
+    }
+  }
+  await snapshot([old,modern],[K.DATA,K.DATA]);
+  world[123]++;
+  await setup(late,3);
+  await snapshot([old,modern,late],[K.DATA,K.PATCH,K.DATA]);
+  world[555]++;
+  await snapshot([old,modern,late],[K.DATA,K.PATCH,K.PATCH]);
+  console.log("PASS single upload, legacy delivery, incremental updates and late join");
   // The room code alone never authorizes a seat takeover.
   const owner=await open(), guest=await open(), second=await open();
   const created=await request(owner,K.CREATE,{resumable:true});

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		73A6E0D71D5B8BF100E0EAE1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 73A6E0D71D5B8BF100E0EAE0 /* Assets.xcassets */; };
 		26D860A37EAAE84E464A39C1 /* web in Resources */ = {isa = PBXBuildFile; fileRef = 6A3941328EBB6F8D9734A41E /* web */; };
 		7E0EF6B748E38D79A2B8A8C9 /* SteelOutpostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5535CDF23780D189623E5EC6 /* SteelOutpostApp.swift */; };
 		825A6AFD6E67B9666A7FB5B2 /* BundleServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 656BB02532EE0C9575128359 /* BundleServer.swift */; };
@@ -14,6 +15,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		73A6E0D71D5B8BF100E0EAE0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5535CDF23780D189623E5EC6 /* SteelOutpostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteelOutpostApp.swift; sourceTree = "<group>"; };
 		5DC0E766EB343C3D431DB440 /* SteelOutpost.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SteelOutpost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		656BB02532EE0C9575128359 /* BundleServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleServer.swift; sourceTree = "<group>"; };
@@ -25,6 +27,7 @@
 		2D92D1B81B269078BA628561 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				73A6E0D71D5B8BF100E0EAE0 /* Assets.xcassets */,
 				656BB02532EE0C9575128359 /* BundleServer.swift */,
 				C939E767EE516B2784DAE569 /* GameUpdates.swift */,
 				5535CDF23780D189623E5EC6 /* SteelOutpostApp.swift */,
@@ -105,6 +108,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				73A6E0D71D5B8BF100E0EAE1 /* Assets.xcassets in Resources */,
 				26D860A37EAAE84E464A39C1 /* web in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -130,7 +134,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 8;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Steel Outpost";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Find and join Steel Outpost games on your Wi-Fi network.";
@@ -142,7 +147,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 5.3;
+				MARKETING_VERSION = 5.4;
 				PRODUCT_BUNDLE_IDENTIFIER = in.makesomething.steeloutpost;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -274,7 +279,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 8;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Steel Outpost";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Find and join Steel Outpost games on your Wi-Fi network.";
@@ -286,7 +292,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 5.3;
+				MARKETING_VERSION = 5.4;
 				PRODUCT_BUNDLE_IDENTIFIER = in.makesomething.steeloutpost;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;

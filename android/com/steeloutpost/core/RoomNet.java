@@ -20,6 +20,17 @@ public final class RoomNet extends Net {
     private boolean browsing, spectators;
     private volatile boolean ended, hostAway, restoring;
     private volatile String ticket = "";
+    private volatile boolean fanout;
+    private final SnapshotPatch snapshots = new SnapshotPatch();
+
+    @Override public void snapshot(List<Peer> recipients, byte[] world) {
+        boolean relay = false;
+        for (Peer peer : recipients) if (peer.named) {
+            if (fanout && peer instanceof Remote) relay = true;
+            else peer.send(world);
+        }
+        if (relay) emit(Frame.newBuilder().setKind(Kind.SNAPSHOT).setPayload(ByteString.copyFrom(world)));
+    }
 
     public RoomNet() { this("https://steeloutpost.makesomething.in"); }
     public RoomNet(String origin) { this.origin = origin; }
@@ -53,7 +64,7 @@ public final class RoomNet extends Net {
         if (target.contains(".")) { super.join(target); return; }
         link = new Remote(0);
         peers.put(0, (Remote)link);
-        open(Frame.newBuilder().setKind(Kind.JOIN).setRoom(target));
+        open(Frame.newBuilder().setKind(Kind.JOIN).setPatches(true).setRoom(target));
     }
     @Override public void search(boolean watching) {
         super.search(watching);
@@ -128,6 +139,7 @@ public final class RoomNet extends Net {
         int id = frame.getPeer();
         Remote p = peers.get(id);
         if (!frame.getTicket().isEmpty()) ticket = frame.getTicket();
+        if (frame.getKind() == Kind.CREATED || frame.getKind() == Kind.RESUMED) fanout = frame.getFanout();
         switch (frame.getKind()) {
             case RESUMED:
                 restoring = hostAway = false;
@@ -162,10 +174,13 @@ public final class RoomNet extends Net {
                 }
                 if (p != null) { p.heard = System.currentTimeMillis(); p.state = ON; }
                 break;
+            case PATCH:
             case DATA:
-                if (p != null && p.state == ON && p.in.size() < 200 && frame.getPayload().size() <= MAX) {
+                if (p != null && p.state == ON && frame.getPayload().size() <= MAX) {
                     p.heard = System.currentTimeMillis();
-                    p.in.add(frame.getPayload().toByteArray());
+                    byte[] bytes = frame.getPayload().toByteArray();
+                    if (p == link) bytes = snapshots.receive(bytes, frame.getKind() == Kind.PATCH);
+                    if (bytes != null && p.in.size() < 200) p.in.add(bytes);
                 }
                 break;
             case LEFT:

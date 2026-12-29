@@ -69,6 +69,13 @@ async function join(p,code,watch) {
 }
 try {
   const a=await page();
+  await sees(a,"QUIT");
+  console.log("Renderer",await a.evaluate(()=>outpost.renderer()));
+  await click(a,640,643);
+  await a.waitForSelector("#closed[open]");
+  await a.click("#closed button");
+  await sees(a,"LEVELS");
+  await sees(a,"QUIT");
   if (engine === chromium && !local) {
     await a.waitForTimeout(750);
     await a.click("#fullscreen");
@@ -125,14 +132,32 @@ try {
   await c.waitForFunction(()=>Object.entries(labels).some(([k,[,t]])=>/^0:(0[6-9]|[1-5]\d)/.test(k) && performance.now()-t<500));
   console.log("Player, spectator and host resumed in the same room with live snapshots");
   for(const [ms,colour] of [[99,"#83eb89"],[100,"#ffd34f"],[500,"#ffd34f"],[501,"#ff7474"]]) {
-    await c.evaluate(n=>rooms.ping=n,ms);
+    // Keep the boundary value in place for a draw even if a live PONG arrives.
+    await c.evaluate(n=>Object.defineProperty(rooms,"ping",{
+      configurable:true,get:()=>n,set:()=>{}
+    }),ms);
     await sees(c,"PING  "+ms+" ms");
     assert.equal(await c.evaluate(n=>labels["PING  "+n+" ms"][0],ms),colour);
   }
+  await c.evaluate(()=>Object.defineProperty(rooms,"ping",{value:-1,writable:true,configurable:true}));
   await click(c,1180,650); await sees(c,"WATCH AI");
   await click(c,400,312); await sees(c,"START");
   await click(c,1080,625); await sees(c,"1×");
   await click(c,1000,643); await sees(c,"2×");
   console.log("Ping boundaries, leave, AI spectator and speed controls OK");
+  if(await c.evaluate(()=>outpost.renderer()==="WebGL 2")) {
+    const lost=await c.evaluate(()=>{
+      const gl=document.querySelector("canvas[aria-hidden]").getContext("webgl2");
+      const ext=gl.getExtension("WEBGL_lose_context");
+      ext?.loseContext();
+      return !!ext;
+    });
+    if(lost) {
+      await c.waitForFunction(()=>outpost.renderer()==="Canvas 2D");
+      await c.waitForTimeout(400);
+      await sees(c,"2×");
+      console.log("Context loss preserved live play on Canvas 2D");
+    }
+  }
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

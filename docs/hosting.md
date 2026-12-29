@@ -2,6 +2,8 @@
 
 [README](../README.md) · [Build instructions](build.md) · [Network protocol](architecture.md#room-protocol)
 
+See the [measured four-room capacity report](architecture-audit.md) for CPU, RAM, network limits and the replay benchmark.
+
 The server serves the game and relays binary WebSocket frames. Rooms live in memory. Restarting a relay ends its rooms, so check for active players before updating. No database is required.
 
 ## Docker setup

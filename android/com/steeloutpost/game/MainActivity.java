@@ -58,14 +58,17 @@ public class MainActivity extends Activity implements Plat {
             if (on) lock.acquire(); else if (lock.isHeld()) lock.release();
         } catch (RuntimeException e) { /* typing the address still works */ }
     }
-    public void exit() { finish(); }
+    public void exit() { finishAndRemoveTask(); }
+    public String renderer() { return view.hardware ? "HWUI" : "Software"; }
 
     static class GameView extends View {
         final Game game; final Pen pen = new Pen(); boolean run; long last; float scale = 1;
         GameView(Context c, Game g) { super(c); game = g; setFocusable(true); }
         void start() { run = true; last = 0; invalidate(); }
         void stop() { run = false; }
+        boolean hardware;
         @Override protected void onDraw(Canvas c) {
+            hardware = c.isHardwareAccelerated();
             if (getHeight() == 0) return;
             long n = System.nanoTime(); float dt = last == 0 ? 0 : (n - last) / 1e9f; last = n;
             if (run) game.update(dt);

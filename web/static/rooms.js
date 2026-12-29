@@ -61,6 +61,7 @@ globalThis.rooms = (() => {
     connect(code) {
       this.close();
       this.live=false;
+      this.fanout=false;
       this.address=globalThis.outpostIP || null;
       let ticket="", until=0, away=false;
       const finish=()=>{
@@ -84,7 +85,7 @@ globalThis.rooms = (() => {
           if(socket!==ws) return;
           const byIP=code.includes(".");
           if(ticket) ws.send(Frame.encode({kind:Kind.RESUME,ticket}).finish());
-          else ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,resumable:true,room:byIP ? "" : code,
+          else ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,resumable:true,patches:true,room:byIP ? "" : code,
             address:byIP ? code : this.address,name:outpost.name()}).finish());
           if(!ticket && this.live) emit(Kind.STARTED);
           probe();
@@ -94,6 +95,7 @@ globalThis.rooms = (() => {
           if(socket!==ws) return;
           const msg=Frame.decode(new Uint8Array(e.data));
           if(msg.ticket) ticket=msg.ticket;
+          if(msg.kind===Kind.CREATED || msg.kind===Kind.RESUMED) this.fanout=!!msg.fanout;
           switch(msg.kind) {
             case Kind.RESUMED:
               until=0; clearTimeout(deadline); away=false; this.ping=-1;
@@ -110,6 +112,7 @@ globalThis.rooms = (() => {
             case Kind.CREATED: this.code=msg.room; this.address=msg.address || this.address; notify(0,0); break;
             case Kind.CONNECTED: notify(msg.peer,1); break;
             case Kind.DATA: notify(msg.peer,2,new Int8Array(msg.payload)); break;
+            case Kind.PATCH: notify(0,5,new Int8Array(msg.payload)); break;
             case Kind.LEFT: notify(msg.peer,3); break;
           }
         };
@@ -127,6 +130,11 @@ globalThis.rooms = (() => {
         };
       };
       open();
+    },
+    snapshot(bytes) {
+      if (!this.fanout) return false;
+      emit(Kind.SNAPSHOT,0,new Uint8Array(bytes));
+      return true;
     },
     send(id,bytes) { emit(Kind.DATA,id,new Uint8Array(bytes)); },
     drop(id) { emit(Kind.DROP,id); },

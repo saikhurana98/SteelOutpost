@@ -25,6 +25,9 @@ message Frame {
     LEAVE = 17;
     HOST_AWAY = 18;
     HOST_BACK = 19;
+    SNAPSHOT = 20; // Host sends one complete world to a capable relay.
+    PATCH = 21;    // Relay to opted-in guest only. Ordered against previous W.
+
   }
   Kind kind = 1;
   uint32 peer = 2;
@@ -38,6 +41,8 @@ message Frame {
   bool resumable = 9;
   // Private bearer credential. Never included in Match or sent to another peer.
   string ticket = 10;
+  bool fanout = 11; // Advertised by CREATED / RESUMED.
+  bool patches = 12; // Requested by JOIN.
 }
 message Match {
   string code = 1;

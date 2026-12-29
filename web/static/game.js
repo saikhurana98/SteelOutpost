@@ -1,6 +1,18 @@
 "use strict";
 const canvas = document.querySelector("canvas");
-const ctx = canvas.getContext("2d", {alpha:false});
+const ctx = canvas.getContext("2d", {alpha:true});
+const surface=document.createElement("canvas");
+surface.setAttribute("aria-hidden","true");
+surface.style.pointerEvents="none";
+surface.hidden=true;
+canvas.before(surface);
+let gpu,layer,paint,closedGame=false;
+function fallback(error) {
+  console.warn("Using Canvas 2D",error);
+  gpu=layer=null;
+  surface.hidden=true;
+}
+surface.addEventListener("webglcontextlost",()=>fallback("WebGL context lost"));
 const statusLine = document.querySelector("#status");
 const dialog = document.querySelector("dialog");
 const input = dialog.querySelector("input");
@@ -18,6 +30,8 @@ function size() {
   const resolution = Math.min(2, scale * devicePixelRatio);
   canvas.width = Math.round(width * resolution);
   canvas.height = Math.round(720 * resolution);
+  surface.width=canvas.width; surface.height=canvas.height;
+  surface.style.width=canvas.style.width; surface.style.height=canvas.style.height;
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / 720, 0, 0);
   ctx.lineCap = "round";
   ctx.textBaseline = "middle";
@@ -49,6 +63,28 @@ function save(k,v) { try { localStorage.setItem("steel."+k,v); } catch {} }
 dialog.querySelector("form").onsubmit = () => save("name",input.value.trim() || "Player");
 document.querySelector("#cancel").onclick = () => dialog.close();
 globalThis.outpost = {
+  renderer() {return gpu ? "WebGL 2" : "Canvas 2D";},
+  quit() {
+    closedGame=true;
+    rooms.close();
+    audio?.close().catch(()=>{});
+    if (inFullscreen()) (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    full.hidden=true;
+    canvas.hidden=surface.hidden=true;
+    document.querySelector("#closed").showModal();
+    if (window.opener) window.close();
+  },
+  beginWorld() {
+    if (!gpu) return;
+    ctx.clearRect(0,0,width,720);
+    layer=gpu;
+    layer.begin(width);
+  },
+  endWorld() {
+    if (!layer) return;
+    try { layer.flush(); } catch (error) { fallback(error); }
+    layer=null;
+  },
   load(k,d) { return Number(read(k,d)) | 0; }, save,
   name() { return read("name","Player"); },
   rename() { input.value = this.name(); dialog.showModal(); input.select(); },
@@ -58,12 +94,12 @@ globalThis.outpost = {
     source.buffer=sounds[id]; gain.gain.value=vol;
     source.connect(gain).connect(audio.destination); source.start();
   },
-  color(c) { ctx.fillStyle=ctx.strokeStyle="rgba("+(c>>16 & 255)+","+(c>>8 & 255)+","+(c & 255)+","+(c>>>24)/255+")"; },
-  rect(x,y,w,h) { ctx.fillRect(x,y,w,h); },
-  rrect(x,y,w,h,r) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill(); },
-  circle(x,y,r) { ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.fill(); },
-  ring(x,y,r,w) { ctx.lineWidth=w; ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.stroke(); },
-  line(x,y,x2,y2,w) { ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke(); },
+  color(c) { paint=c; if (layer) return; ctx.fillStyle=ctx.strokeStyle="rgba("+(c>>16 & 255)+","+(c>>8 & 255)+","+(c & 255)+","+(c>>>24)/255+")"; },
+  rect(x,y,w,h) { if(layer) return layer.rect(paint,x,y,w,h); ctx.fillRect(x,y,w,h); },
+  rrect(x,y,w,h,r) { if(layer) return layer.rect(paint,x,y,w,h,r); ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill(); },
+  circle(x,y,r) { if(layer) return layer.rect(paint,x-r,y-r,r*2,r*2,r); ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.fill(); },
+  ring(x,y,r,w) { if(layer) { const d=r+w/2; return layer.rect(paint,x-d,y-d,d*2,d*2,d,w); } ctx.lineWidth=w; ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.stroke(); },
+  line(x,y,x2,y2,w) { if(layer) return layer.line(paint,x,y,x2,y2,w); ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke(); },
   poly(xy) { ctx.beginPath(); for(let i=0;i<xy.length;i+=2) ctx.lineTo(xy[i],xy[i+1]); ctx.fill(); },
   text(s,x,y,z,a,m) {
     ctx.font="bold "+z+"px Arial, sans-serif"; ctx.textAlign=["left","center","right"][a];
@@ -71,18 +107,20 @@ globalThis.outpost = {
   },
   img(sh,sx,sy,sw,h,x,y,w,dh,tint,alpha) {
     if (w<=0 || dh<=0 || sw<1 || h<1) return;
+    if(layer) return layer.image(sh,sx,sy,sw,h,x,y,w,dh,tint,alpha);
     ctx.globalAlpha=Math.min(1,Math.max(0,alpha));
     if (tint) ctx.drawImage(tintSprite(sh,sx,sy,sw,h,tint),x,y,w,dh);
     else ctx.drawImage(sheets[sh],sx,sy,sw,h,x,y,w,dh);
     ctx.globalAlpha=1;
   },
   tile(sh,x,y,w,h,size) {
+    if(layer) return layer.tile(sh,x,y,w,h,size);
     const p=patterns[sh] ??= ctx.createPattern(sheets[sh],"repeat");
     p.setTransform(new DOMMatrix().scale(size/sheets[sh].width,size/sheets[sh].height));
     ctx.fillStyle=p; ctx.fillRect(x,y,w,h);
   },
-  push(){ctx.save();}, pop(){ctx.restore();}, move(x,y){ctx.translate(x,y);},
-  zoom(s){ctx.scale(s,s);}, turn(r){ctx.rotate(r);}
+  push(){ctx.save();}, pop(){ctx.restore();}, move(x,y){layer?.move(x,y);ctx.translate(x,y);},
+  zoom(s){layer?.zoom(s);ctx.scale(s,s);}, turn(r){ctx.rotate(r);}
 };
 
 function fail(e) {
@@ -91,6 +129,7 @@ function fail(e) {
   statusLine.textContent="Could not run Steel Outpost. Use a browser with WebAssembly GC and reload. "+e.message;
 }
 function frame(now) {
+  if(closedGame) return;
   try {
     const hide = standalone || !api.showDisplayButton();
     if(full.hidden !== hide) full.hidden = hide;
@@ -113,6 +152,9 @@ for (const [action,event] of ["pointerdown","pointermove","pointerup","pointerca
 }
 canvas.onwheel=e=>{ e.preventDefault(); api?.wheel(e.deltaY>0 ? .88 : 1.14); };
 canvas.oncontextmenu=e=>e.preventDefault();
+const closedScreen=document.querySelector("#closed");
+closedScreen.addEventListener("cancel",event=>event.preventDefault());
+closedScreen.querySelector("button").onclick=()=>location.reload();
 const full=document.querySelector("#fullscreen");
 const standalone=location.protocol==="outpost:" || navigator.standalone ||
   matchMedia("(display-mode: standalone)").matches;
@@ -153,7 +195,7 @@ document.addEventListener("fullscreenchange",refreshDisplay);
 document.addEventListener("webkitfullscreenchange",refreshDisplay);
 refreshDisplay();
 document.addEventListener("keydown",e=>{
-  if(!api || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]")) return;
+  if(closedGame || !api || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]")) return;
   if(e.key.toLowerCase()==="f") { e.preventDefault(); toggleDisplay(); }
   if(e.key==="Escape" && !inFullscreen()) api.back();
 });
@@ -165,6 +207,12 @@ async function boot() {
   await Promise.all(images.map(async(n,i)=>{
     const img=new Image(); img.src="assets/"+n+".webp"; await img.decode(); sheets[i]=img;
   }));
+  if (!new URLSearchParams(location.search).has("canvas2d")) {
+    try {
+      gpu=createWorldRenderer(surface,sheets);
+      surface.hidden=!gpu;
+    } catch(error) { fallback(error); }
+  }
   if (globalThis.AudioContext) {
     audio=new AudioContext();
     audioNames.forEach(async(n,i)=>{

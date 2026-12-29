@@ -94,7 +94,7 @@ public class Game {
         slow += (dt - slow) * .02f; scene.low = scene.low ? slow > 1 / 48f : slow > 1 / 33f; // fewer details on slow phones
         if (!guest && !(paused && alone()) && !over) {
             acc += dt * speed; int n = 0; while (acc >= World.DT && n++ < 4 * speed) { acc -= World.DT; w.step(); } if (n >= 4 * speed) acc = 0;
-            if (!peers.isEmpty() && ((snapT += dt) > (w.units.size() > 300 ? .15f : .1f) || w.winner >= 0)) { snapT = 0; try { byte[] b = w.snapshot(); for (Net.Peer q : peers) q.send(b); } catch (IOException e) { say("Wi-Fi error"); } }
+            if (!peers.isEmpty() && ((snapT += dt) > (w.units.size() > 300 ? .15f : .1f) || w.winner >= 0)) { snapT = 0; try { net.snapshot(peers, w.snapshot()); } catch (IOException e) { say("Wi-Fi error"); } }
         }
         float k = Math.min(1, dt * (guest ? 9 : 16));
         for (World.Unit u : w.units) {
@@ -428,7 +428,7 @@ public class Game {
         if (screen == PLAY && w != null) { clampCam(); scene.draw(g); if (box && drag && id1 >= 0) { g.color(0x3050E070); g.rect(Math.min(sx, x1), Math.min(sy, y1), Math.abs(x1 - sx), Math.abs(y1 - sy)); g.color(0xFF9CF0A8); float a = Math.min(sx, x1), b = Math.min(sy, y1), c = Math.max(sx, x1), d = Math.max(sy, y1); g.line(a, b, c, b, 2); g.line(a, d, c, d, 2); g.line(a, b, a, d, 2); g.line(c, b, c, d, 2); }
             if (watching) spectatorHud(); else hud(); if (paused) pausePanel(); else if (over && overT > 1.2f) result(); }
         else {
-            float k = Math.max(vw / 1600, 1), iw = vw / k, ih = 720 / k; g.img(Gfx.MENU, (1600 - iw) / 2, (720 - ih) / 2, iw, ih, 0, 0, vw, 720, 0, 1); if (screen != MENU) { g.color(0xB0141A14); g.rect(0, 0, vw, 720); }
+            float k = Math.max(vw / 1600, 1), iw = vw / k, ih = 720 / k; g.beginWorld(); g.img(Gfx.MENU, (1600 - iw) / 2, (720 - ih) / 2, iw, ih, 0, 0, vw, 720, 0, 1); g.endWorld(); if (screen != MENU) { g.color(0xB0141A14); g.rect(0, 0, vw, 720); }
             if (screen == MENU) menu(); else if (screen == LEVELS) levels(); else if (screen == HELP) help(); else if (screen == MULTI) multi(); else if (screen == LOBBY) lobby(); else joinScreen();
         }
         if (net != null && net.ping() != -3 && (screen == LOBBY || screen == PLAY)) {
@@ -453,6 +453,9 @@ public class Game {
         btn(1, cx - 220, 268, 440, 108, "LEVELS", unlocked() + " of " + Level.ALL.length + " open", true, true);
         btn(2, cx - 220, 386, 440, 108, "TEAM BATTLE", "Friends and PC, up to 3 vs 5", true, false);
         btn(3, cx - 220, 504, 215, 90, "HOW TO PLAY", null, true, false); btn(4, cx + 5, 504, 215, 90, soundOn ? "SOUND ON" : "SOUND OFF", null, true, false);
+        btn(5, cx - 105, 608, 210, 78, "QUIT", null, true, false);
+        g.color(0xC0101510); g.rrect(18, 652, 222, 44, 12);
+        g.color(INK); g.text("5.4  ·  " + p.renderer(), 129, 674, 20, 1, 206);
     }
     void levels() {
         title(extreme ? "EXTREME LEVELS" : "CHOOSE LEVEL"); btn(13, vw - 284, 20, 260, 82, extreme ? "EXTREME" : "NORMAL", "Tap to change", true, extreme); int un = unlocked(); float cw = Math.min(250, (vw - 40) / 5), x0 = vw / 2 - cw * 2.5f;

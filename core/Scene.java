@@ -82,6 +82,7 @@ class Scene {
     static final int[] DEEP = {0xFF33482A, 0xFF9C7A50, 0xFFB6C6D4};
     void draw(Gfx gg) {
         g = gg; World w = m.w; int T = World.T, W = w.W, H = w.H, st = w.style; float z = m.z, vw = m.vw, sx = shake > 0 ? (float) Math.sin(m.clock * 71) * shake * 7 : 0, sy = shake > 0 ? (float) Math.cos(m.clock * 83) * shake * 6 : 0;
+        g.beginWorld();
         g.color(DEEP[st]); g.rect(0, 0, vw, 720); g.push(); g.move(vw / 2 + sx, 360 + sy); g.zoom(z); g.move(-m.camX, -m.camY);
         float l = m.camX - vw / 2 / z - 10, r = m.camX + vw / 2 / z + 10, t = m.camY - 360 / z - 10, b = m.camY + 360 / z + 10;
         float gl = Math.max(-300, l), gt = Math.max(-300, t); g.tile(Gfx.GROUND + st, gl, gt, Math.min(W * T + 300, r) - gl, Math.min(H * T + 300, b) - gt, 384);
@@ -109,6 +110,7 @@ class Scene {
             if (k < 2) { int x = id % 100 - 2, y = id / 100 - 2, h = hash(x, y, w.seed); float px = (x + .5f) * T + (h >> 4) % 15 - 7, py = (y + .5f) * T + (h >> 8) % 13 - 6; if (k == 0) { int v = st == 1 && h % 7 == 0 ? 3 : st == 0 ? h % 9 < 7 ? h % 3 : 3 : (h >> 3) % (st == 1 ? 3 : 4); sprite(g, TREE + st * 4 + v, px, py + 8, (st == 1 ? 1.12f : .98f) + (h >> 12) % 20 * .012f, 0, 1); } else { int v = (h >> 6) % 14; sprite(g, PROP + st * 4 + (v < 7 ? 0 : v < 12 ? 1 : v == 12 ? 2 : 3), px, py, .9f, 0, 1); } }
             else if (k == 2) building(w.buildings.get(id)); else unit(w.units.get(id)); }
         for (P p : ps) if (p.x > l - 150 && p.x < r + 150) particle(p);
+        g.endWorld();
         for (World.Building k : w.buildings) if (k.x > l - 110 && k.x < r + 110) bars(k);
         for (World.Unit u : w.units) if (u.mode != World.INSIDE) unitBar(u);
         if (m.placing >= 0) ghost();

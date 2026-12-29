@@ -14,6 +14,9 @@ public class Net {
     public void playing(boolean value) { live = value; }
     volatile boolean live;
     public int ping() { return -3; }
+    public void snapshot(List<Peer> peers, byte[] world) {
+        for (Peer peer : peers) if (peer.named) peer.send(world);
+    }
     public String room() { return null; }
     public String address() { return myIp(); }
     public void editAddress() {}

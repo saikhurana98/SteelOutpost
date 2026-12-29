@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.4.0
+
+- Added the red tank icon to iPhone and iPad builds, a main-menu Quit button and a renderer label.
+- Batched terrain, units, effects and team colors in WebGL 2 with a Canvas fallback. Android reports whether its drawing canvas is hardware accelerated.
+- Reduced host uploads and spectator bandwidth using one snapshot per room and incremental updates for capable guests. Existing clients remain compatible.
+- Added a repeatable four-room benchmark and [architecture audit](docs/architecture-audit.md).
+
 ## 5.3.0
 
 - Recover the same player, host or spectator session after a network interruption of up to 60 seconds. The relay keeps private reconnect credentials separate from public room IDs. Direct Android Wi-Fi connections also reserve seats.

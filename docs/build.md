@@ -98,11 +98,11 @@ The release maintainer signs locally. Keep the private key and password outside 
 
 ### Verify a download
 
-Download both release files into one directory. For version 5.3.0, run the following there.
+Download both release files into one directory. For version 5.4.0, run the following there.
 
 ```sh
-shasum -a 256 -c SteelOutpost-5.3.0.apk.sha256
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.3.0.apk
+shasum -a 256 -c SteelOutpost-5.4.0.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.4.0.apk
 ```
 
 The release certificate's SHA-256 fingerprint is `469b49e59e5737951c5ed2403a2c147a002d195527b9b689f8f445d9090cd180`.

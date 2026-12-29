@@ -1,5 +1,8 @@
 package com.steeloutpost.core;
 public interface Gfx {
+    // World layers contain sprites and geometry only. Text and controls use the HUD.
+    default void beginWorld() {}
+    default void endWorld() {}
     void color(int argb);
     void rect(float x, float y, float w, float h);
     void rrect(float x, float y, float w, float h, float r);

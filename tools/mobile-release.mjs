@@ -23,7 +23,7 @@ for (const entry of readdirSync("target/web",{recursive:true,withFileTypes:true}
   assert.match(path,/^(?:(?:assets|audio)\/)?[A-Za-z0-9_.-]+\.(?:html|js|wasm|webmanifest|png|proto|webp|wav)$/);
   files[path] = readFileSync("target/web/"+path,"base64");
 }
-for (const path of ["index.html","network.js","game.js","classes.wasm","rooms.js","relay.proto","protobuf.min.js"])
+for (const path of ["index.html","network.js","game.js","gpu.js","classes.wasm","rooms.js","relay.proto","protobuf.min.js"])
   assert.ok(files[path],path+" missing");
 const web = Buffer.from(JSON.stringify(files));
 const apk = readFileSync("build/SteelOutpost-"+version+".apk");

@@ -58,3 +58,9 @@ sequenceDiagram
 The host decides which seat belongs to each connection. Spectators use a reserved slot outside the eight playable slots. Both the relay and host reject spectator orders. The host sends updates about every 100 ms, or 150 ms for worlds with more than 300 units. Camera position and zoom stay local.
 
 Both listeners share a single room map. Discovery filters by network before returning names, private addresses and room IDs. Android [RoomNet](../android/com/steeloutpost/core/RoomNet.java) merges direct TCP and WebSocket peers into the same host queue. The browser refreshes listings every two seconds. [discovery.mjs](../web/discovery.mjs) optionally advertises the relay's address through multicast DNS. Ping probes go to the relay directly, so the number excludes the hop to the host and time spent simulating a tick.
+
+## Snapshot delivery
+
+A relay that supports single-upload snapshots advertises `fanout` when creating or resuming a room. The host sends a single `SNAPSHOT` containing the complete world. A guest opts into `PATCH` with `patches` on join. The relay compares the current world with its previous full copy. An unsigned 16-bit big-endian length is followed by runs. The low seven bits of each run header encode the count minus one. The high bit means copy from the same position in the previous world. Otherwise the next bytes are literals. Patches are sent only when smaller than the whole world. Setup and commands stay per peer.
+
+See the [architecture audit](architecture-audit.md) for compatibility, recovery, GPU paths and measured capacity.

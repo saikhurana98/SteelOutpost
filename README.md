@@ -1,12 +1,14 @@
 # Steel Outpost
 
-**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.3.0/SteelOutpost-5.3.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
+**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.4.0/SteelOutpost-5.4.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
 
 Three paths connect your base to the enemy. Get the steel mill running, feed your army, then decide where to push. Commit everyone to the middle and a flanking force can walk straight into your base.
 
 Play ten campaign missions, organize teams from **1 vs 1 to 3 vs 5**, or watch two computer armies fight. The browser, iPhone and iPad clients share a WebAssembly build of the original Java simulation.
 
 [![A team battle on the desert map, with all three routes and both teams visible](docs/images/spectator.jpg)](https://steeloutpost.makesomething.in/)
+
+[Architecture review and sizing for four simultaneous games](docs/architecture-audit.md)
 
 ## Start playing
 
@@ -20,6 +22,8 @@ Play ten campaign missions, organize teams from **1 vs 1 to 3 vs 5**, or watch t
 | Watch the computer play | **Team Battle → Watch AI**. Choose a map, difficulty, team sizes and boss tanks, then press **Start**. |
 
 Choose **Rename device** in Team Battle to change the name people see in the lobby. Each player slot has a fixed color across all screens. A player who switches seats takes the new seat’s color.
+
+The main menu shows the renderer in use. **Quit** closes the Android activity. On Apple devices and in the browser, it stops the game and audio. Select **Play again** to restart. During a match use **Leave** or **Give up** from the pause menu.
 
 ### Reconnect after an interruption
 
@@ -63,7 +67,7 @@ Tap a soldier to select it, double-tap to select nearby units of that type, then
 | iPhone and iPad | Bundled game in WKWebView | Nearby games or host IP via relay | Secure WebSockets |
 | Android app | Original Java game | Direct Wi-Fi or hotspot | In-app room ID |
 
-The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.3.0 installs alongside the original Android game and keeps its progress separately.
+The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.4.0 installs alongside the original Android game and keeps its progress separately.
 
 **Sideloaded updates** start with version 5.3. Install this version once. Android downloads a verified APK and asks you to install it from the main menu. The local iPhone and iPad builds check for signed game files at startup and use them on the next full launch. Apple signing and native app changes still require a new install. [Update details](docs/updates.md)
 

@@ -73,8 +73,50 @@ function send(client,kind,peer=0,payload,room,address,ticket) {
   if(ws?.readyState!==1) return;
   if(ws.bufferedAmount>2_000_000) return ws.terminate();
   if(ws.bufferedAmount>512000 && payload?.[0]===87) return;
-  ws.send(Frame.encode({kind,peer,payload,room,address,ticket}).finish());
+  const fanout = kind===Kind.CREATED || kind===Kind.RESUMED ? true : undefined;
+  ws.send(Frame.encode({kind,peer,payload,room,address,ticket,fanout}).finish());
 }
+// One encoded full frame and at most one smaller patch per tick. The host
+// always supplies the complete state, so a missed upload needs no repair.
+function publish(room,world) {
+  let full,patch;
+  const previous=room.previous;
+  room.previous=world;
+  const keyframe=!previous || ++room.frames>=10;
+  if(keyframe) room.frames=0;
+  for(const guest of room.guests.values()) {
+    const ws=guest.ws;
+    if(ws?.readyState!==1 || guest.setup?.[0]!==83) continue;
+    if(ws.bufferedAmount>2_000_000) { ws.terminate(); continue; }
+    if(ws.bufferedAmount>512000) { guest.synced=false; continue; }
+    if(!keyframe && guest.patches && guest.synced && patch===undefined) {
+      const diff=makePatch(previous,world);
+      patch=diff ? Frame.encode({kind:Kind.PATCH,payload:diff}).finish() : null;
+    }
+    if(guest.patches && guest.synced && patch) ws.send(patch);
+    else ws.send(full ??= Frame.encode({kind:Kind.DATA,payload:world}).finish());
+    guest.synced=true;
+  }
+}
+
+// Length (u16), then runs of 1..128 bytes. High bit copies from the
+// same offset in the previous world, otherwise literal bytes follow.
+function makePatch(base,next) {
+  if(next.length>65535 || next.length<64) return null;
+  const out=Buffer.allocUnsafe(next.length);
+  out.writeUInt16BE(next.length);
+  let p=2;
+  for(let i=0;i<next.length;) {
+    const start=i, same=next[i]===base[i];
+    do { i++; } while(i<next.length && i-start<128 && (next[i]===base[i])===same);
+    const n=i-start;
+    if(p+1+(same?0:n)>=next.length) return null;
+    out[p++]=(same?128:0)|(n-1);
+    if(!same) { out.set(next.subarray(start,i),p); p+=n; }
+  }
+  return out.subarray(0,p);
+}
+
 // A room owns logical peers, never raw sockets. Only an opted-in peer can
 // reattach. A deliberate exit, kick or protocol violation ends its lease.
 const grace=60_000;
@@ -110,6 +152,7 @@ function suspend(client) {
 }
 function restore(client) {
   const r=client.room;
+  client.synced=false;
   send(client,Kind.RESUMED,0,undefined,r.code,r.address);
   if(client===r.host) {
     for(const id of r.departed.splice(0)) send(client,Kind.LEFT,id);
@@ -176,6 +219,7 @@ sockets.on("connection",(ws,net)=>{
         if(!room?.host.ws) return ws.close(1008);
         if(room.guests.size>=15) return ws.close(1008);
         client.room=room;
+        client.patches=msg.patches;
         client.id=room.next++;
         room.guests.set(client.id,client);
         send(room.host,Kind.CONNECTED,client.id);
@@ -191,11 +235,19 @@ sockets.on("connection",(ws,net)=>{
     if(r.host===client) {
       if(kind===Kind.ADDRESS && privateIP(msg.address)) { r.address=msg.address; return; }
       if(kind===Kind.STARTED || kind===Kind.WAITING) { r.playing=kind===Kind.STARTED; return; }
+      if(kind===Kind.SNAPSHOT) {
+        if(payload[0]!==87 || payload.length>200000) return ws.close(1008);
+        // Limit broadcast amplification independently of the normal command budget.
+        if(!r.last || now-r.last>=1000) { r.last=now; r.sent=0; }
+        if(++r.sent<=20) publish(r,payload);
+        return;
+      }
       const target=r.guests.get(peer);
       if(kind===Kind.DROP) remove(target);
       else if(target && kind===Kind.DATA && payload.length) {
         // Replay setup if the guest missed the lobby-to-battle transition.
         if((payload[0]===76 || payload[0]===83) && payload.length<=4096) target.setup=Buffer.from(payload);
+        target.synced=false;
         send(target,Kind.DATA,0,payload);
       }
       return;

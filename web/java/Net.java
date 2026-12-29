@@ -50,6 +50,13 @@ public class Net {
     @JSBody(script="return globalThis.rooms.ping;")
     public static native int ping();
 
+    @JSBody(params={"bytes"}, script="return globalThis.rooms.snapshot(bytes);")
+    private static native boolean broadcast(byte[] bytes);
+    public void snapshot(List<Peer> recipients, byte[] world) {
+        if (!broadcast(world)) for (Peer peer : recipients) if (peer.named) peer.send(world);
+    }
+    private final SnapshotPatch snapshots = new SnapshotPatch();
+
     public void host(String name) {
         current = this;
         state = WAITING;
@@ -97,7 +104,10 @@ public class Net {
         }
         if (p == null) return;
         p.heard = System.currentTimeMillis();
-        if (event == 2 && p.state == ON && p.in.size() < 200) p.in.add(data);
+        if ((event == 2 || event == 5) && p.state == ON) {
+            if (n.link == p) data = n.snapshots.receive(data, event == 5);
+            if (data != null && p.in.size() < 200) p.in.add(data);
+        }
         if (event == 3) { n.peers.remove(id); p.state = LOST; }
     }
 }

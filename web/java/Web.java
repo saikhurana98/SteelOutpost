@@ -47,7 +47,18 @@ public final class Web implements Gfx, Plat {
     public String device() { return playerName(); }
     public void rename() { editName(); }
     public void multicast(boolean on) {}
-    public void exit() {}
+    @JSBody(script="globalThis.outpost.quit();")
+    private static native void quit();
+    public void exit() { quit(); }
+    @JSBody(script="return globalThis.outpost.renderer();")
+    private static native String backend();
+    public String renderer() { return backend(); }
+    @JSBody(script="globalThis.outpost.beginWorld();")
+    private static native void beginLayer();
+    @JSBody(script="globalThis.outpost.endWorld();")
+    private static native void endLayer();
+    public void beginWorld() { beginLayer(); }
+    public void endWorld() { endLayer(); }
     @JSBody(params = {"argb"}, script = "globalThis.outpost.color(argb);")
     private static native void js_color(int argb);
     public void color(int argb) { js_color(argb); }
