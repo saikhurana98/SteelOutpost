@@ -4,7 +4,9 @@
 
 See the [measured four-room capacity report](architecture-audit.md) for CPU, RAM, network limits and the replay benchmark.
 
-The server serves the game and relays binary WebSocket frames. Rooms live in memory. Restarting a relay ends its rooms, so check for active players before updating. No database is required.
+The server serves the game and relays binary WebSocket frames. The LAN and WAN listeners share one persistent room directory. Compose mounts the named volume `rooms` at `/app/rooms`. A standalone server uses `.rooms/` unless you set `ROOM_DIR`. Keep this directory private and writable by the relay user. Run a single relay process per directory. No database is required.
+
+Restart or recreate the game container with the same volume. Avoid removing the volume during an update. Keep downtime well under 60 seconds, allowing time for detection and client retries. The relay stores ticket digests, seat assignments, setup and a recent simulation checkpoint. It removes closed rooms and discards expired reservations at startup. A storage failure returns HTTP 503 on the health check. The first upgrade from a memory-only relay still needs an empty server.
 
 ## Docker setup
 
@@ -29,7 +31,7 @@ TRUSTED_PROXY=192.168.1.10
 | `game` | `LISTEN_HOST:8089` | LAN listener sharing the same room registry |
 | `discovery` | UDP 5353 on the host | Optional multicast DNS responder for `steeloutpost.local` |
 
-The game service runs as a non-root user with a read-only container filesystem. The optional discovery helper uses the host network to answer multicast on the configured IPv4 interface. Run one responder per multicast domain.
+The game service runs as a non-root user with a read-only root filesystem and a writable room volume. The optional discovery helper uses the host network to answer multicast on the configured IPv4 interface. Run one responder per multicast domain.
 
 ## WAN
 

@@ -7,8 +7,11 @@ services:
       - "${LISTEN_HOST:-127.0.0.1}:8089:8089"
     environment:
       LAN_PORT: 8089
+      ROOM_DIR: /app/rooms
       TRUSTED_PROXY: "${TRUSTED_PROXY:-}"
       PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-http://127.0.0.1:8088}"
+    volumes:
+      - rooms:/app/rooms
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -35,3 +38,5 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 64m
     pids_limit: 32
+volumes:
+  rooms:

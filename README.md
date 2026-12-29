@@ -1,6 +1,6 @@
 # Steel Outpost
 
-**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.4.0/SteelOutpost-5.4.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
+**[Play in your browser](https://steeloutpost.makesomething.in/) · [Download Android APK](https://github.com/saikhurana98/SteelOutpost/releases/download/v5.5.0/SteelOutpost-5.5.0.apk) · [Watch a live match](https://steeloutpost.makesomething.in/?watch) · [Build the game](docs/build.md) · [Host a server](docs/hosting.md) · [Changelog](CHANGELOG.md)**
 
 Three paths connect your base to the enemy. Get the steel mill running, feed your army, then decide where to push. Commit everyone to the middle and a flanking force can walk straight into your base.
 
@@ -27,7 +27,7 @@ The main menu shows the renderer in use. **Quit** closes the Android activity. O
 
 ### Reconnect after an interruption
 
-Keep the match open. After a connection drops, the game retries for up to **60 seconds**. A returning player keeps their seat and a returning spectator stays read-only. The host needs to keep the game running. Leaving, force-quitting or reloading the tab discards the session.
+Keep the match open. After a connection drops, the game retries for up to **60 seconds**. A returning player keeps their seat and a returning spectator stays read-only. During a live match, another connected 5.5 player can take over automatically if the host disconnects. The relay remembers rooms across restarts. Leaving, force-quitting or reloading discards your own session. [How recovery works](docs/multiplayer.md#reconnecting).
 
 ### Watch without taking a seat
 
@@ -67,7 +67,7 @@ Tap a soldier to select it, double-tap to select nearby units of that type, then
 | iPhone and iPad | Bundled game in WKWebView | Nearby games or host IP via relay | Secure WebSockets |
 | Android app | Original Java game | Direct Wi-Fi or hotspot | In-app room ID |
 
-The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.4.0 installs alongside the original Android game and keeps its progress separately.
+The [Android release](https://github.com/saikhurana98/SteelOutpost/releases/latest) includes a signed universal APK and its SHA-256 checksum. Version 5.5.0 installs alongside the original Android game and keeps its progress separately.
 
 **Sideloaded updates** start with version 5.3. Install this version once. Android downloads a verified APK and asks you to install it from the main menu. The local iPhone and iPad builds check for signed game files at startup and use them on the next full launch. Apple signing and native app changes still require a new install. [Update details](docs/updates.md)
 

@@ -22,7 +22,7 @@ globalThis.rooms = (() => {
   const empty=new Int8Array(0);
   function notify(id,type,bytes=empty) { instance.network(id,type,bytes); }
   function emit(kind,peer=0,payload=empty,room="") {
-    if (socket?.readyState !== 1) return;
+    if (socket?.readyState !== 1 || rooms.restoring) return;
     if (socket.bufferedAmount > 512000 && payload[0]===87) return;
     socket.send(Frame.encode({kind,peer,payload,room}).finish());
   }
@@ -61,9 +61,9 @@ globalThis.rooms = (() => {
     connect(code) {
       this.close();
       this.live=false;
-      this.fanout=false;
+      this.fanout=false; this.migration=false; this.restoring=false;
       this.address=globalThis.outpostIP || null;
-      let ticket="", until=0, away=false;
+      let ticket="", until=0, away=false, hosting=!code;
       const finish=()=>{
         clearTimeout(retry); clearTimeout(deadline); clearInterval(probeTimer);
         const old=socket; socket=null; old?.close();
@@ -85,7 +85,7 @@ globalThis.rooms = (() => {
           if(socket!==ws) return;
           const byIP=code.includes(".");
           if(ticket) ws.send(Frame.encode({kind:Kind.RESUME,ticket}).finish());
-          else ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,resumable:true,patches:true,room:byIP ? "" : code,
+          else ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,resumable:true,migration:true,patches:true,room:byIP ? "" : code,
             address:byIP ? code : this.address,name:outpost.name()}).finish());
           if(!ticket && this.live) emit(Kind.STARTED);
           probe();
@@ -95,11 +95,25 @@ globalThis.rooms = (() => {
           if(socket!==ws) return;
           const msg=Frame.decode(new Uint8Array(e.data));
           if(msg.ticket) ticket=msg.ticket;
-          if(msg.kind===Kind.CREATED || msg.kind===Kind.RESUMED) this.fanout=!!msg.fanout;
+          if(msg.kind===Kind.CREATED || msg.kind===Kind.RESUMED || msg.kind===Kind.PROMOTE) {
+            this.fanout=!!msg.fanout;
+            this.migration=!!msg.migration;
+          }
           switch(msg.kind) {
+            case Kind.PROMOTE:
+              hosting=true; away=false; this.ping=-1; this.live=true;
+              this.code=msg.room; this.address=globalThis.outpostIP || msg.address || null;
+              if(globalThis.outpostIP) ws.send(Frame.encode({kind:Kind.ADDRESS,address:this.address}).finish());
+              notify(msg.peer,6,new Int8Array(msg.payload));
+              break;
+            case Kind.SEAT: notify(msg.peer,8,new Int8Array(msg.payload)); break;
+            case Kind.DEMOTE:
+              hosting=false; this.live=false; this.code=null;
+              notify(0,7); break;
             case Kind.RESUMED:
+              this.restoring=false;
               until=0; clearTimeout(deadline); away=false; this.ping=-1;
-              if(!code) emit(this.live ? Kind.STARTED : Kind.WAITING);
+              if(hosting) emit(this.live ? Kind.STARTED : Kind.WAITING);
               break;
             case Kind.HOST_AWAY: away=true; this.ping=-4; break;
             case Kind.HOST_BACK: away=false; this.ping=-1; break;
@@ -125,12 +139,13 @@ globalThis.rooms = (() => {
             deadline=setTimeout(finish,60000);
           }
           if(Date.now()>=until) return finish();
-          this.ping=-4;
+          this.ping=-4; this.restoring=true;
           retry=setTimeout(open,1000);
         };
       };
       open();
     },
+    checkpoint(bytes) { emit(Kind.CHECKPOINT,0,new Uint8Array(bytes)); },
     snapshot(bytes) {
       if (!this.fanout) return false;
       emit(Kind.SNAPSHOT,0,new Uint8Array(bytes));

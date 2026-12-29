@@ -92,7 +92,16 @@ public class World {
     public float time, survive;
     public int tick, winner = -1, nextId = 1;
     final float[] packAt = {-99, -99}; final int[] packLane = new int[2]; // PC players of one team attacking together
-    final Random rnd;
+    // Keep the simulation generator's position across authority changes.
+    static final class BattleRandom extends Random {
+        long state;
+        BattleRandom(long seed) { super(seed); state = (seed ^ 0x5DEECE66DL) & ((1L << 48) - 1); }
+        @Override protected int next(int bits) {
+            state = (state * 0x5DEECE66DL + 11) & ((1L << 48) - 1);
+            return (int)(state >>> (48 - bits));
+        }
+    }
+    final BattleRandom rnd;
     final HashMap<Integer, int[]> fields = new HashMap<Integer, int[]>();
     final HashMap<Integer, Ent> byId = new HashMap<Integer, Ent>();
 
@@ -105,7 +114,7 @@ public class World {
             active[t] = su.plays(t); res[t] = new float[]{300, 200, 160}; baseHp[t] = B_HP[HQ];
             if (side(t) == 1 && su.humans(1) == 0 && n0 > n1 && n1 > 0) baseHp[t] = Math.min(8500, Math.round(B_HP[HQ] * (1 + 1.4f * ((float) n0 / n1 - 1)) / 500) * 500); // outnumbered PC gets a stronger base
         }
-        rnd = new Random(seed * 31L + 7);
+        rnd = new BattleRandom(seed * 31L + 7);
         genMap();
         if (populate) for (int t = 0; t < N; t++) if (active[t]) {
             Building b = addBuilding(t, HQ, hqX(t), hqY(t));

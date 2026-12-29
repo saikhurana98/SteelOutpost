@@ -64,6 +64,21 @@ public class MixedGame {
                 assert guest.me == seat && code.equals(n.room());
                 System.out.println("PASS resumed "+(lost==host?"host":lost==guest?"WAN player":"direct viewer"));
             }
+            // Simulate the old device disappearing, without a deliberate LEAVE.
+            Field closed = Net.class.getDeclaredField("closed");
+            closed.setAccessible(true); closed.setBoolean(n,true);
+            Field stop = Net.class.getDeclaredField("server");
+            stop.setAccessible(true); ((java.net.ServerSocket)stop.get(n)).close();
+            int tick = watch.w.tick;
+            disconnect(host); disconnect(watch);
+            long start = System.currentTimeMillis();
+            for (int i=0;i<1400;i++) {
+                step(guest,watch);
+                if (code.equals(net(guest).room()) && watch.w.tick>tick+20) break;
+            }
+            assert code.equals(net(guest).room()) && guest.me==seat : "WAN player was not promoted";
+            assert watch.w.tick>tick+20 : "direct spectator failed to follow migration";
+            System.out.println("PASS mixed migration, same code and LAN viewer in "+(System.currentTimeMillis()-start)+" ms");
         } finally {
             for (Game g : new Game[]{watch,guest,host}) if (net(g)!=null) net(g).close();
         }

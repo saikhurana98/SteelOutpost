@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.steeloutpost</groupId>
   <artifactId>steel-outpost</artifactId>
-  <version>5.4.0</version>
+  <version>5.5.0</version>
   <properties>
     <teavm.version>0.14.1</teavm.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

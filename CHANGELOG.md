@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.5.0
+
+- Added automatic host migration during battles and 60-second seat recovery across relay restarts.
+- Saved player orders, production queues, resources, AI state and the simulation clock in versioned checkpoints.
+- Added direct Wi-Fi failover and mixed LAN/WAN recovery on Android. Spectators remain read-only.
+- Added browser crash tests and native transport and simulation checks.
+
 ## 5.4.0
 
 - Added the red tank icon to iPhone and iPad builds, a main-menu Quit button and a renderer label.

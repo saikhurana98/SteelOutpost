@@ -27,13 +27,17 @@ The host can cycle seats between computer players, open seats and closed seats. 
 
 Choose Green Land, Desert or Snow. Difficulty changes how computer players build, defend and attack. Boss tanks are available when the opposing team consists entirely of computer players. **3 People vs 5 PC** sets up a cooperative game with two seats for friends.
 
-The host runs the simulation. When another player leaves a larger match, a computer player takes over. Leaving a duel awards the other player the win. Closing the host ends the room. The pause menu leaves a connected game running.
+The host runs the simulation. When another player leaves a larger match, a computer player takes over. Leaving a duel awards the other player the win. Choosing Leave as host closes the room. The pause menu leaves a connected game running.
 
 ## Reconnecting
 
 Stay in the same app or browser tab if the connection drops. The game retries automatically for up to 60 seconds after detecting the interruption. The room keeps your seat or spectator role. A match can advance during the outage. The next snapshot restores the current battlefield. Commands sent while disconnected may be lost.
 
-The host must keep the simulation open. While the host is unreachable, the relay temporarily hides the room from discovery. It restores the listing when the host reconnects. Leaving voluntarily releases a seat immediately. A room ID alone cannot reclaim a seat. Restarting the relay, reloading the page or killing the app loses the in-memory session.
+For **host migration**, the host and at least one other player should run 5.5 or newer. During a live battle, the relay gives the host four seconds to reconnect. If the host stays offline, a connected player takes over from the latest checkpoint. The original host can return to their own seat as a guest within the 60-second window. The room ID stays the same. LAN discovery follows the new host, whose address may change. Spectators stay read-only.
+
+A relay restart also triggers automatic retries. The relay must be reachable again before your reservation expires. Your game may roll back about a second on migration. Without another eligible player, including in a lobby or a spectator-only room, the original host must return. Choosing Leave releases your seat immediately. Reloading the page or killing your app discards your private ticket. A room code alone cannot reclaim your seat.
+
+Direct Android Wi-Fi games work without the relay. Keep the designated replacement player connected to the same Wi-Fi network. In a mixed game, direct participants can reconnect through the relay if their original host disappears. This requires internet access to that relay.
 
 ## Tips for spectators
 

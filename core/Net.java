@@ -11,9 +11,75 @@ public class Net {
     public static Factory factory = Net::new;
     static Net create() { return factory.create(); }
     static boolean lan() { return true; }
-    public void playing(boolean value) { live = value; }
+    public void playing(boolean value) { live = value; if (!value) deputy=null; }
     volatile boolean live;
-    public int ping() { return -3; }
+    volatile byte[] promotion;
+    volatile boolean demoted;
+    int hostSeat;
+    boolean canMigrate(List<Peer> peers) {
+        for (Peer p : peers) if (p.named && p.slot < World.N && p.capable && p.state == ON) return true;
+        return false;
+    }
+    private final UUID owner = UUID.randomUUID();
+    volatile Peer deputy;
+
+    // Offline Wi-Fi has no relay to elect a player. Give one player a save
+    // and the other devices only that player's private IPv4 address.
+    void checkpoint(List<Peer> peers, byte[] bytes) throws IOException {
+        if (deputy != null && deputy.state == RECONNECTING) return;
+        Peer next = null;
+        for (Peer p : peers) if (p.named && p.slot < World.N && p.capable && p.state == ON) { next = p; break; }
+        if (next == null || next.sock == null) return;
+        byte[] ip = next.sock.getInetAddress().getAddress();
+        if (ip.length != 4) return;
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(buf);
+        o.writeByte('B'); o.writeByte(next.slot);
+        reserveSeat(o,owner,bytes[2]);
+        for (Peer p : peers) if (p != next && p.named && p.ticket != null) {
+            if (!p.capable) continue;
+            reserveSeat(o,p.standby,p.slot);
+            byte[] redirect = java.nio.ByteBuffer.allocate(21).put((byte)'D').put(ip)
+                .putLong(p.standby.getMostSignificantBits()).putLong(p.standby.getLeastSignificantBits()).array();
+            p.send(redirect);
+        }
+        o.writeByte(-1); o.write(bytes);
+        next.send(buf.toByteArray());
+        deputy = next;
+    }
+    private static void reserveSeat(DataOutputStream out,UUID ticket,int slot) throws IOException {
+        out.writeByte(slot); out.writeLong(ticket.getMostSignificantBits()); out.writeLong(ticket.getLeastSignificantBits());
+    }
+    private void takeOver(byte[] data) throws IOException {
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
+        in.readByte();
+        int seat = World.chk(in.readByte(),0,World.N-1);
+        List<Peer> roster = new ArrayList<>();
+        for (int slot; (slot=in.readByte()) != -1;) {
+            if (roster.size() >= 15) throw new IOException("too many peers");
+            Peer p = new Peer();
+            p.slot=World.chk(slot,0,World.N); p.named=true;
+            p.ticket=new UUID(in.readLong(),in.readLong());
+            p.state=RECONNECTING; p.until=System.nanoTime()+60_000_000_000L;
+            roster.add(p);
+        }
+        byte[] save = new byte[in.available()]; in.readFully(save);
+        World restored=Checkpoint.load(save,seat);
+        for (Peer p : roster) {
+            p.setup=Game.setupMsg('S',restored.setup,p.slot);
+            reserved.put(p.ticket,p); arrivals.add(p);
+            long end=p.until;
+            thread("lease", () -> expire(p,end));
+        }
+        link=null; hostSeat=seat; live=true; promotion=save;
+        host(restored.setup.name[seat]);
+    }
+    boolean fallback(String token,long until) { return false; }
+    void stopHost() {
+        shut(server);
+        if (udp != null) udp.close();
+    }
+    public int ping() { return link!=null && link.state==RECONNECTING ? -4 : -3; }
     public void snapshot(List<Peer> peers, byte[] world) {
         for (Peer peer : peers) if (peer.named) peer.send(world);
     }
@@ -33,7 +99,11 @@ public class Net {
         public volatile int state = CONNECTING; public volatile long heard; volatile boolean closed; volatile Socket sock; public int slot = -1; public boolean named;
         private volatile UUID ticket;
         private volatile long until;
-        private volatile byte[] setup;
+        volatile byte[] setup;
+        volatile boolean capable;
+        volatile byte[] backup;
+        final UUID standby = UUID.randomUUID();
+        void abandon() { closed = true; state = OFF; shut(sock); }
         private volatile boolean quitting;
 
         void run(Socket s, DataInputStream input, DataOutputStream output, boolean host) {
@@ -44,6 +114,7 @@ public class Net {
             until = 0;
             state = ON;
             if (host && setup != null) send(setup);
+            if (!host) { backup = null; send(new byte[]{'F'}); }
             thread("send", () -> {
                 try {
                     while (!closed && sock == s) {
@@ -66,7 +137,9 @@ public class Net {
                     input.readFully(b);
                     heard = System.currentTimeMillis();
                     if (b[0] == 'Q') quitting = true;
-                    if (!host && b[0] == 'R' && n == 17) {
+                    if (host && b[0]=='F') capable=true;
+                    else if (!host && (b[0]=='B' || b[0]=='D' || b[0]=='J')) backup=b;
+                    else if (!host && b[0] == 'R' && n == 17) {
                         DataInputStream id = new DataInputStream(new ByteArrayInputStream(b, 1, 16));
                         ticket = new UUID(id.readLong(), id.readLong());
                     } else if (b[0] != 'P' && (in.size() < 200 || b[0] != 'W' && in.size() < 600)) in.add(b);
@@ -126,16 +199,23 @@ public class Net {
             p.run(s, in, out, true);
             if (p.state != RECONNECTING || closed) return;
             reserved.put(p.ticket, p);
-            long end = p.until;
-            while (!closed && !p.quitting && p.until == end && System.nanoTime() < end) {
-                try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+            if (p==deputy && live) {
+                Peer previous=new Peer();
+                previous.ticket=owner; previous.named=true; previous.until=p.until;
+                connect(s.getInetAddress().getHostAddress(),previous,p);
             }
-            if (p.until == end && reserved.remove(p.ticket, p) && !p.quitting) p.state = LOST;
+            expire(p,p.until);
         } catch (IOException ignored) { /* invalid handshake */ }
         finally { shut(s); }
     }
+    private void expire(Peer p,long end) {
+        while (!closed && !p.quitting && p.until == end && System.nanoTime() < end) {
+            try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+        }
+        if (p.until == end && reserved.remove(p.ticket, p) && !p.quitting) p.state = LOST;
+    }
 
-    public volatile int state = OFF; volatile boolean closed; public Peer link;
+    public volatile int state = OFF; volatile boolean closed; public volatile Peer link;
     public final ConcurrentLinkedQueue<Peer> arrivals = new ConcurrentLinkedQueue<Peer>();
     public final Map<String, String> found = new ConcurrentHashMap<String, String>();
     volatile ServerSocket server; volatile DatagramSocket udp;
@@ -196,12 +276,37 @@ public class Net {
     }
     public void join(final String ip) {
         final Peer p = new Peer(); link = p;
+        connect(ip,p,null);
+    }
+    private void connect(String ip,Peer p,Peer formerDeputy) {
         thread("join", () -> {
+            String target = ip;
             while (!closed && !p.quitting) {
+                if (formerDeputy!=null && link!=p) {
+                    if (!live || formerDeputy.state!=RECONNECTING || formerDeputy!=deputy ||
+                        System.nanoTime()>=p.until) return;
+                    if (p.until-System.nanoTime()>55_000_000_000L) {
+                        try { Thread.sleep(250); } catch (InterruptedException e) { return; }
+                        continue;
+                    }
+                }
                 Socket s = new Socket();
                 p.sock = s;
                 try {
-                    s.connect(new InetSocketAddress(ip, TCP), 5000);
+                    byte[] plan=p.backup;
+                    if (plan!=null && p.until>System.nanoTime() && p.until-System.nanoTime()<56_000_000_000L) {
+                        if (plan[0]=='B') { takeOver(plan); return; }
+                        if (plan[0]=='D' && plan.length==21) {
+                            InetAddress address=InetAddress.getByAddress(Arrays.copyOfRange(plan,1,5));
+                            if (address.isSiteLocalAddress() || address.isLoopbackAddress()) {
+                                target=address.getHostAddress();
+                                DataInputStream id=new DataInputStream(new ByteArrayInputStream(plan,5,16));
+                                p.ticket=new UUID(id.readLong(),id.readLong());
+                            }
+                        }
+                        if (plan[0]=='J' && plan.length==37 && fallback(new String(plan,1,36,"US-ASCII"),p.until)) return;
+                    }
+                    s.connect(new InetSocketAddress(target, TCP), p.ticket==null?5000:1500);
                     s.setTcpNoDelay(true);
                     s.setSoTimeout(5000);
                     DataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
@@ -213,6 +318,9 @@ public class Net {
                     }
                     out.flush();
                     if (in.readInt() != MAGIC || (p.ticket != null && in.readInt() != RESUME)) throw new IOException();
+                    if (formerDeputy!=null && link!=p) {
+                        stopHost(); arrivals.clear(); link=p; demoted=true;
+                    }
                     if (!closed && !p.quitting) p.run(s, in, out, false);
                 } catch (IOException ignored) { /* retry below */ }
                 finally { shut(s); }

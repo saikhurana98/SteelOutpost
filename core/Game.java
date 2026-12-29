@@ -19,6 +19,7 @@ public class Game {
     final Plat p; public int screen = MENU; public float vw = 1280; final Scene scene = new Scene(this);
     public World w; public int me; public int level; boolean battle, guest; public Setup su = new Setup(); Net net; final ArrayList<Net.Peer> peers = new ArrayList<Net.Peer>();
     int tab = 0, placing = -1, px, py, buddy, pick, group, many = 1; boolean extreme; float slow = 1 / 60f; boolean box, paused, over, dirty; float acc, snapT, overT, clock, bossMsg;
+    float checkpointT;
     public float camX, camY, z = 1; public String msg = ""; float msgT; String ip = "";
     final float[] quiet = new float[10]; float baseWarn; float lastHp = -1; boolean soundOn;
     static class Btn { int id; float x, y, w, h; boolean on; }
@@ -65,7 +66,7 @@ public class Game {
         if (watching) { g.kind[0] = Setup.PC; g.name[0] = ""; }
         net.playing(true);
         for (Net.Peer q : peers) if (q.named) q.send(setupMsg('S', g, q.slot));
-        World nw = Level.battle(g); nw.recordNet = !peers.isEmpty(); begin(nw, me); if (!watching && !peers.isEmpty()) say("Fight together!");
+        World nw = Level.battle(g); nw.recordNet = !peers.isEmpty(); begin(nw, me); checkpointT = snapT = 1; if (!watching && !peers.isEmpty()) say("Fight together!");
     }
     static byte[] setupMsg(int c, Setup s, int slot) { try { ByteArrayOutputStream bo = new ByteArrayOutputStream(); DataOutputStream o = new DataOutputStream(bo); o.writeByte(c); o.writeByte(slot); s.write(o); return bo.toByteArray(); } catch (IOException e) { return new byte[]{'P'}; } }
     /** after a battle: everyone returns to the lobby, still connected */
@@ -94,7 +95,18 @@ public class Game {
         slow += (dt - slow) * .02f; scene.low = scene.low ? slow > 1 / 48f : slow > 1 / 33f; // fewer details on slow phones
         if (!guest && !(paused && alone()) && !over) {
             acc += dt * speed; int n = 0; while (acc >= World.DT && n++ < 4 * speed) { acc -= World.DT; w.step(); } if (n >= 4 * speed) acc = 0;
-            if (!peers.isEmpty() && ((snapT += dt) > (w.units.size() > 300 ? .15f : .1f) || w.winner >= 0)) { snapT = 0; try { net.snapshot(peers, w.snapshot()); } catch (IOException e) { say("Wi-Fi error"); } }
+            checkpointT += dt;
+            if (!peers.isEmpty() && ((snapT += dt) > (w.units.size() > 300 ? .15f : .1f) || w.winner >= 0)) {
+                snapT = 0;
+                try {
+                    byte[] snapshot = w.snapshot();
+                    net.snapshot(peers, snapshot);
+                    if (checkpointT >= 1 && net.canMigrate(peers)) {
+                        net.checkpoint(peers, Checkpoint.save(w, watching ? VIEWER : me, snapshot));
+                        checkpointT = 0;
+                    }
+                } catch (IOException e) { say("Wi-Fi error"); }
+            }
         }
         float k = Math.min(1, dt * (guest ? 9 : 16));
         for (World.Unit u : w.units) {
@@ -125,7 +137,37 @@ public class Game {
     }
 
     // ---------------------------------------------------------------- Wi-Fi
-    void netUpdate() { if (guest || screen == JOIN) guestNet(); else hostNet(); }
+    void netUpdate() {
+        if (net.demoted) {
+            net.demoted = false;
+            for (Net.Peer peer : peers) peer.abandon();
+            peers.clear();
+            guest = true;
+            over = false;
+            say("Rejoining as a player");
+        }
+        byte[] save = net.promotion;
+        if (save != null) {
+            net.promotion = null;
+            try {
+                if (watching) throw new IOException();
+                World restored = Checkpoint.load(save, net.hostSeat);
+                peers.clear();
+                guest = false;
+                battle = true;
+                su = restored.setup;
+                begin(restored, net.hostSeat);
+                restored.recordNet = true;
+                checkpointT = snapT = 1;
+                say("You are now hosting");
+            } catch (IOException | RuntimeException invalid) {
+                closeNet(); guest = false; w = null; screen = MULTI;
+                say("Could not restore battle");
+                return;
+            }
+        }
+        if (guest || screen == JOIN) guestNet(); else hostNet();
+    }
     void hostNet() {
         if (net.state == Net.FAILED && screen == LOBBY && net.server == null) { net.state = Net.OFF; say(Net.ROOMS ? "Room server offline. You can still play locally." : "Friends cannot join: this phone could not open a Wi-Fi game"); msgT = 5; }
         Net.Peer q; while ((q = net.arrivals.poll()) != null) { if ((screen != LOBBY && screen != PLAY) || (screen == PLAY && over) || peers.size() >= World.N + 7) q.quit(true); else peers.add(q); }
@@ -161,7 +203,7 @@ public class Game {
     void gone(int slot) {
         String n = su.name[slot]; su.kind[slot] = Setup.PC; su.name[slot] = ""; dirty = true;
         if (screen == PLAY && w != null && !over) {
-            if (!watching && w.team(0) + w.team(1) == 2) w.winner = World.side(me); else { w.setup.kind[slot] = Setup.PC; w.addBot(Level.helper(w, slot), true); }
+            if (!watching && w.team(0) + w.team(1) == 2) w.winner = World.side(me); else { checkpointT = 1; w.setup.kind[slot] = Setup.PC; w.addBot(Level.helper(w, slot), true); }
             say(n + " left" + (w.winner >= 0 ? "" : ". A PC now plays for them")); msgT = 5;
         } else say(n + " left");
     }
@@ -455,7 +497,7 @@ public class Game {
         btn(3, cx - 220, 504, 215, 90, "HOW TO PLAY", null, true, false); btn(4, cx + 5, 504, 215, 90, soundOn ? "SOUND ON" : "SOUND OFF", null, true, false);
         btn(5, cx - 105, 608, 210, 78, "QUIT", null, true, false);
         g.color(0xC0101510); g.rrect(18, 652, 222, 44, 12);
-        g.color(INK); g.text("5.4  ·  " + p.renderer(), 129, 674, 20, 1, 206);
+        g.color(INK); g.text("5.5  ·  " + p.renderer(), 129, 674, 20, 1, 206);
     }
     void levels() {
         title(extreme ? "EXTREME LEVELS" : "CHOOSE LEVEL"); btn(13, vw - 284, 20, 260, 82, extreme ? "EXTREME" : "NORMAL", "Tap to change", true, extreme); int un = unlocked(); float cw = Math.min(250, (vw - 40) / 5), x0 = vw / 2 - cw * 2.5f;

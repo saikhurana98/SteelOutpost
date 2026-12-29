@@ -26,9 +26,15 @@ message Frame {
     HOST_AWAY = 18;
     HOST_BACK = 19;
     SNAPSHOT = 20; // Host sends one complete world to a capable relay.
+    CHECKPOINT = 22; // Host-only recovery state, never broadcast.
+    PROMOTE = 23;    // Relay assigns authority to one registered player.
+    DEMOTE = 24;     // Returning former host becomes a guest.
+    SEAT = 25;       // Rebuild a peer and its assigned slot on the new host.
+    STANDBY = 26;    // Reserve an Android direct peer during a mixed match.
     PATCH = 21;    // Relay to opted-in guest only. Ordered against previous W.
 
   }
+  bool migration = 13; // Opt in to the versioned simulation checkpoint.
   Kind kind = 1;
   uint32 peer = 2;
   string room = 3;

@@ -20,10 +20,46 @@ public final class RoomNet extends Net {
     private boolean browsing, spectators;
     private volatile boolean ended, hostAway, restoring;
     private volatile String ticket = "";
-    private volatile boolean fanout;
+    private volatile boolean fanout, migration;
+    private long fallbackUntil;
+    private final Set<String> direct = new HashSet<>();
+
+    @Override boolean canMigrate(List<Peer> recipients) {
+        return (migration && !peers.isEmpty()) || super.canMigrate(recipients);
+    }
+    @Override void checkpoint(List<Peer> recipients, byte[] bytes) throws java.io.IOException {
+        if (!migration || peers.isEmpty()) {
+            super.checkpoint(recipients,bytes);
+            return;
+        }
+        // A mixed match needs one election. Direct players keep using TCP
+        // until loss, then use their own standby credential with the relay.
+        deputy=null;
+        Set<String> current = new HashSet<>();
+        for (Peer peer:recipients) if (!(peer instanceof Remote) && peer.named && peer.capable && peer.setup!=null) {
+            String token=peer.standby.toString();
+            current.add(token);
+            if (direct.add(token)) emit(Frame.newBuilder().setKind(Kind.STANDBY).setTicket(token)
+                .setPayload(ByteString.copyFrom(peer.setup)));
+            peer.send(("J"+token).getBytes("US-ASCII"));
+        }
+        for (String token:direct) if (!current.contains(token))
+            emit(Frame.newBuilder().setKind(Kind.STANDBY).setTicket(token));
+        direct.retainAll(current);
+        emit(Frame.newBuilder().setKind(Kind.CHECKPOINT).setPayload(ByteString.copyFrom(bytes)));
+    }
+    @Override boolean fallback(String token,long until) {
+        ticket=token; restoring=true; fallbackUntil=until;
+        Remote remote=new Remote(0);
+        remote.named=true; remote.state=ON;
+        peers.put(0,remote); link=remote;
+        open(Frame.newBuilder().setKind(Kind.RESUME));
+        return true;
+    }
     private final SnapshotPatch snapshots = new SnapshotPatch();
 
     @Override public void snapshot(List<Peer> recipients, byte[] world) {
+        if (link != null) return;
         boolean relay = false;
         for (Peer peer : recipients) if (peer.named) {
             if (fanout && peer instanceof Remote) relay = true;
@@ -74,16 +110,18 @@ public final class RoomNet extends Net {
     }
     @Override public void playing(boolean value) {
         super.playing(value);
+        if (!value) direct.clear();
         if (code != null) emit(Frame.newBuilder().setKind(value ? Kind.STARTED : Kind.WAITING));
     }
     private void emit(Frame.Builder msg) {
         WebSocket ws = socket;
+        if (restoring && msg.getKind()!=Kind.RESUME && msg.getKind()!=Kind.PING) return;
         if (ws != null && ws.isOpen()) ws.sendBinary(msg.build().toByteArray());
     }
     private void open(final Frame.Builder hello) {
         latency = -1;
         thread("rooms", () -> {
-            long deadline = 0;
+            long deadline = fallbackUntil;
             while (!closed && !ended) {
                 WebSocket ws = null;
                 try {
@@ -102,7 +140,7 @@ public final class RoomNet extends Net {
                     ws.connect();
                     if (closed) return;
                     if (restoring) emit(Frame.newBuilder().setKind(Kind.RESUME).setTicket(ticket));
-                    else if (!browsing) emit(hello.setResumable(true));
+                    else if (!browsing) emit(hello.setResumable(true).setMigration(true));
                     probe = 0;
                     int missed = 0;
                     while (!closed && !ended && ws.isOpen()) {
@@ -139,8 +177,33 @@ public final class RoomNet extends Net {
         int id = frame.getPeer();
         Remote p = peers.get(id);
         if (!frame.getTicket().isEmpty()) ticket = frame.getTicket();
-        if (frame.getKind() == Kind.CREATED || frame.getKind() == Kind.RESUMED) fanout = frame.getFanout();
+        if (frame.getKind() == Kind.CREATED || frame.getKind() == Kind.RESUMED || frame.getKind()==Kind.PROMOTE) {
+            fanout = frame.getFanout();
+            migration = frame.getMigration();
+        }
         switch (frame.getKind()) {
+            case PROMOTE:
+                hostAway=false; live=true;
+                code=frame.getRoom();
+                peers.clear(); arrivals.clear(); link=null;
+                address=myIp();
+                if (address!=null) emit(Frame.newBuilder().setKind(Kind.ADDRESS).setAddress(address));
+                if(server==null || server.isClosed()) super.host("Player");
+                hostSeat=id; promotion=frame.getPayload().toByteArray();
+                break;
+            case SEAT:
+                if (link==null && frame.getPayload().size()==1) {
+                    Remote assigned=new Remote(id);
+                    assigned.named=true; assigned.slot=frame.getPayload().byteAt(0); assigned.state=ON;
+                    peers.put(id,assigned); arrivals.add(assigned);
+                }
+                break;
+            case DEMOTE:
+                stopHost(); code=null; live=false;
+                peers.clear(); arrivals.clear();
+                Remote guest=new Remote(0); guest.named=true; guest.state=ON;
+                peers.put(0,guest); link=guest; demoted=true;
+                break;
             case RESUMED:
                 restoring = hostAway = false;
                 if (link == null) playing(live);

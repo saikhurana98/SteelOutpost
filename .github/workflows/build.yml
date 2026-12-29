@@ -52,6 +52,8 @@ jobs:
       - run: |
           mkdir -p target/desktop
           javac -d target/desktop core/*.java desktop/*.java
+          java -cp target/desktop com.steeloutpost.core.CheckpointTest
+          java -ea -Djava.awt.headless=true -cp target/desktop DirectRecovery
           java -cp target/desktop Sim
           node web/server.mjs &
           relay=$!
@@ -71,6 +73,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: |
           node web/rooms.test.mjs
+          node web/recovery.test.mjs
           LAN_PORT=8089 node web/server.mjs &
           sleep 1
           npm test

@@ -1,6 +1,9 @@
 // Exercise real HTTP upgrades and binary protobufs on both listeners.
 import assert from "node:assert/strict";
 import {once} from "node:events";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {spawn} from "node:child_process";
 import {setTimeout as delay} from "node:timers/promises";
 import WebSocket from "ws";
@@ -8,8 +11,9 @@ import protobuf from "protobufjs";
 
 const Frame=protobuf.loadSync("target/web/relay.proto").lookupType("outpost.Frame");
 const K=Frame.lookupEnum("Kind").values;
+const state=mkdtempSync(join(tmpdir(),"outpost-protocol-"));
 const server=spawn(process.execPath,["web/server.mjs"],{env:{...process.env,
-  BIND:"127.0.0.1",PORT:"18810",LAN_PORT:"18811",TRUSTED_PROXY:"127.0.0.1",PUBLIC_ORIGIN:"https://example.test"
+  ROOM_DIR:state,BIND:"127.0.0.1",PORT:"18810",LAN_PORT:"18811",TRUSTED_PROXY:"127.0.0.1",PUBLIC_ORIGIN:"https://example.test"
 },stdio:["ignore","inherit","inherit"]});
 const sockets=[];
 async function open(ip) {
@@ -126,4 +130,5 @@ try {
 } finally {
   for(const ws of sockets) ws.terminate();
   server.kill();
+  rmSync(state,{recursive:true,force:true});
 }

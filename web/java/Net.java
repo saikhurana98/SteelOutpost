@@ -9,6 +9,15 @@ public class Net {
     public static final int OFF=0, WAITING=1, CONNECTING=2, ON=3, FAILED=4, LOST=5;
     static Net create() { return new Net(); }
     static Net current;
+    byte[] promotion;
+    boolean demoted;
+    int hostSeat;
+    @JSBody(script="return !!globalThis.rooms.migration;")
+    private static native boolean supported();
+    boolean canMigrate(List<Peer> peers) { return supported(); }
+    @JSBody(params={"bytes"}, script="globalThis.rooms.checkpoint(bytes);")
+    private static native void save(byte[] bytes);
+    void checkpoint(List<Peer> peers, byte[] bytes) { save(bytes); }
     int state = OFF;
     Object server;
     Peer link;
@@ -23,6 +32,7 @@ public class Net {
         boolean named;
         Peer(int id) { this.id = id; }
         public void send(byte[] data) { if (state == ON) write(id, data); }
+        void abandon() { state = OFF; }
         public void quit(boolean bye) {
             if (bye) send(new byte[]{'Q'});
             if (state == ON) drop(id);
@@ -90,6 +100,25 @@ public class Net {
             n.state = FAILED;
             n.server = null;
             for (Peer p : n.peers.values()) p.state = p.state == ON ? LOST : FAILED;
+            return;
+        }
+        if (event == 6 || event == 7) {
+            n.arrivals.clear(); n.peers.clear();
+            n.link = null;
+            if (event == 6) {
+                n.state = ON; n.server = n;
+                n.hostSeat = id; n.promotion = data;
+            } else {
+                n.server = null; n.demoted = true;
+                n.link = new Peer(0); n.link.state = ON; n.link.named = true;
+                n.peers.put(0,n.link);
+            }
+            return;
+        }
+        if (event == 8 && n.link == null && data.length == 1) {
+            Peer assigned = new Peer(id);
+            assigned.slot = data[0]; assigned.named = true; assigned.state = ON;
+            n.peers.put(id,assigned); n.arrivals.add(assigned);
             return;
         }
         Peer p = n.peers.get(id);
