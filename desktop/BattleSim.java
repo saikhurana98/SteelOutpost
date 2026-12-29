@@ -1,0 +1,8 @@
+import com.steeloutpost.core.*;
+public class BattleSim { public static void main(String[] a) throws Exception { int[][] cfg={{1,1},{2,1},{3,1},{2,2},{3,3}}; int R=8; Thread[] th=new Thread[2]; final java.util.concurrent.ConcurrentLinkedQueue<int[]> q=new java.util.concurrent.ConcurrentLinkedQueue<>(); final java.util.TreeMap<String,String> out=new java.util.TreeMap<>();
+  for(int i=0;i<cfg.length;i++) for(int h=0;h<4;h++) q.add(new int[]{i,h});
+  for(int k=0;k<2;k++){ th[k]=new Thread(){ public void run(){ int[] j; while((j=q.poll())!=null){ int[] c=cfg[j[0]]; int h=j[1],win=0,un=0,most=0,mp=0; float tt=0; long n=0,ns=0,worst=0;
+   for(int r=0;r<R;r++){ Setup s=new Setup(); s.seed=100+r*7; s.style=r%3; s.hard=h; s.boss=r%2==0; for(int i=0;i<c[0];i++) s.kind[i]=i==0?3:2; for(int i=0;i<c[1];i++) s.kind[3+i]=2; World w=Level.battle(s);
+    World.Bot b=new World.Bot(w,0); b.think=1.2f; b.size=14; b.growth=4; b.maxArmy=76; b.firstAttack=270; b.maxBuild=19; b.workersPer=3; b.workerCap=24; b.upgrades=true; w.bots.add(b);
+    while(w.winner<0&&w.time<2400){long t0=System.nanoTime(); w.step(); long d=System.nanoTime()-t0; ns+=d; if(w.units.size()>most){most=w.units.size();} for(int p:w.pop) mp=Math.max(mp,p); w.events.clear();n++;} if(w.winner==0)win++; if(w.winner<0)un++; tt+=w.time; }
+   synchronized(out){ out.put(j[0]+""+h,c[0]+" vs "+c[1]+" "+Level.HARD[h]+": won "+win+"/"+R+(un>0?" unfinished "+un:"")+" avg "+(int)(tt/R/60)+" min, most people "+most+" (one player "+mp+"), "+ns/1000/n+" us/tick"); } } } }; th[k].start(); } for(Thread t:th) t.join(); for(String s:out.values()) System.out.println(s); } }
