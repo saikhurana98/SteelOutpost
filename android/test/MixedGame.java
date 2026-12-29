@@ -12,6 +12,18 @@ public class MixedGame {
         for (Game g : games) g.update(1f/30);
         Thread.sleep(12);
     }
+    static void disconnect(Game game) throws Exception {
+        Net n = net(game);
+        if (n.link != null && n.link.getClass() == Net.Peer.class) {
+            Field field = Net.Peer.class.getDeclaredField("sock");
+            field.setAccessible(true);
+            ((java.net.Socket)field.get(n.link)).close();
+        } else {
+            Field field = RoomNet.class.getDeclaredField("socket");
+            field.setAccessible(true);
+            ((com.neovisionaries.ws.client.WebSocket)field.get(n)).getSocket().close();
+        }
+    }
     public static void main(String[] args) throws Exception {
         Net.factory = () -> new RoomNet(args[0]);
         Game host = new Game(new Shot.P("Mixed host"));
@@ -36,6 +48,22 @@ public class MixedGame {
             assert watch.screen==Game.PLAY && watch.w.tick>=5;
             assert guest.screen==Game.PLAY && guest.w.tick>=5;
             System.out.println("PASS Android host, in-app WAN player and direct LAN spectator, ping "+n.ping()+" ms");
+            int seat = guest.me;
+            String code = n.room();
+            for (Game lost : new Game[]{guest,watch,host}) {
+                disconnect(lost);
+                int tick = guest.w.tick, live = watch.w.tick;
+                boolean reconnecting = false;
+                for (int i=0; i<1100; i++) {
+                    step(host,guest,watch);
+                    if (net(lost).ping() == -4) reconnecting = true;
+                    if (reconnecting && net(lost).ping() != -4 && guest.w.tick > tick+15 && watch.w.tick > live+15) break;
+                }
+                assert reconnecting && net(lost).ping() != -4 : "no reconnection";
+                assert guest.w.tick > tick+15 && watch.w.tick > live+15;
+                assert guest.me == seat && code.equals(n.room());
+                System.out.println("PASS resumed "+(lost==host?"host":lost==guest?"WAN player":"direct viewer"));
+            }
         } finally {
             for (Game g : new Game[]{watch,guest,host}) if (net(g)!=null) net(g).close();
         }

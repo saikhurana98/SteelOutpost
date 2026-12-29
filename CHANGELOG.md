@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.0
+
+- Recover the same player, host or spectator session after a network interruption of up to 60 seconds. The relay keeps private reconnect credentials separate from public room IDs. Direct Android Wi-Fi connections also reserve seats.
+- Check for signed updates when sideloaded apps start. Android downloads a new APK for confirmation. Local iPhone and iPad builds stage verified WebKit game files for the next launch and keep the bundled game available offline.
+- Build the iPhone and iPad app on a local Mac from source. Verify the simulator app and an unsigned arm64 device build with Xcode.
+
 ## 5.2.0
 
 - Fixed missing host rooms. Every connected host registers one six-digit room ID on the shared relay, including Android hosts and AI battles. The host sees the ID even when a join notification appears.

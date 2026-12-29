@@ -33,7 +33,7 @@ WEBKIT=1 npm test
 LAN=1 GAME_URL=http://127.0.0.1:8089 npm test
 ```
 
-The tests operate the canvas controls. They start a campaign, save a device name, create a room, move a guest to the opposing team, join a live match as a spectator and check the ping colors at 99, 100, 500 and 501 ms. The LAN run also checks IP validation and discovers both a waiting lobby and an active game.
+Run `FULL_GRACE=1 node web/rooms.test.mjs` to check seat recovery at 58 seconds and rejection after expiry. The browser tests disconnect a player, spectator and host in turn and confirm live play resumes. They operate the canvas controls. They start a campaign, save a device name, create a room, move a guest to the opposing team, join a live match as a spectator and check the ping colors at 99, 100, 500 and 501 ms. The LAN run also checks IP validation and discovers both a waiting lobby and an active game.
 
 Set `CHANNEL=chrome` to run the Chromium test with an installed Chrome browser. Set `GAME_URL` to test a specific deployment. The test opens real, temporary rooms on that server.
 
@@ -94,15 +94,15 @@ The release maintainer signs locally. Keep the private key and password outside 
 1. Set `OUTPOST_KEYS` to a private directory containing `release.p12` with the alias `steeloutpost` and a protected single-line `password` file. The key and store must use the same password.
 2. Increase `versionCode` and set a three-part `versionName` in [AndroidManifest.xml](../AndroidManifest.xml).
 3. Run `./sign-android.sh`. It rebuilds the app, signs it, checks the signatures and alignment, and writes a matching SHA-256 checksum.
-4. Attach the signed APK and checksum to the matching GitHub release. Exclude signing material and the unsigned CI build.
+4. [Create the signed update files](updates.md) and attach them with the APK and checksum to the matching GitHub release. Exclude signing material and the unsigned CI build.
 
 ### Verify a download
 
-Download both release files into one directory. For version 5.2.0, run the following there.
+Download both release files into one directory. For version 5.3.0, run the following there.
 
 ```sh
-shasum -a 256 -c SteelOutpost-5.2.0.apk.sha256
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.2.0.apk
+shasum -a 256 -c SteelOutpost-5.3.0.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs SteelOutpost-5.3.0.apk
 ```
 
 The release certificate's SHA-256 fingerprint is `469b49e59e5737951c5ed2403a2c147a002d195527b9b689f8f445d9090cd180`.

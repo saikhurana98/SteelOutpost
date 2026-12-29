@@ -21,38 +21,115 @@ public class Net {
     public static boolean available() { return true; }
     public static final int TCP = 47811, UDP = 47812; static final int MAX = 200000, MAGIC = 0x53544F35;
     static final byte[] ASK = "STEELOUTPOST?5".getBytes(), ANS = "STEELOUTPOST!5".getBytes();
-    public static final int OFF = 0, WAITING = 1, CONNECTING = 2, ON = 3, FAILED = 4, LOST = 5;
+    public static final int OFF = 0, WAITING = 1, CONNECTING = 2, ON = 3, FAILED = 4, LOST = 5, RECONNECTING = 6;
 
     /** one connected phone */
     public static class Peer {
         public final ConcurrentLinkedQueue<byte[]> in = new ConcurrentLinkedQueue<byte[]>();
-        final LinkedBlockingQueue<byte[]> out = new LinkedBlockingQueue<byte[]>();
+        private volatile LinkedBlockingQueue<byte[]> out = new LinkedBlockingQueue<>();
         public volatile int state = CONNECTING; public volatile long heard; volatile boolean closed; volatile Socket sock; public int slot = -1; public boolean named;
-        void run(final Socket s) {
+        private volatile UUID ticket;
+        private volatile long until;
+        private volatile byte[] setup;
+        private volatile boolean quitting;
+
+        void run(Socket s, DataInputStream input, DataOutputStream output, boolean host) {
+            final LinkedBlockingQueue<byte[]> pending = new LinkedBlockingQueue<>();
+            out = pending;
             sock = s;
+            heard = System.currentTimeMillis();
+            until = 0;
+            state = ON;
+            if (host && setup != null) send(setup);
+            thread("send", () -> {
+                try {
+                    while (!closed && sock == s) {
+                        byte[] b = pending.poll(1, TimeUnit.SECONDS);
+                        if (b == null) b = new byte[]{'P'};
+                        if (b.length == 0) { output.flush(); break; }
+                        output.writeInt(b.length);
+                        output.write(b);
+                        if (pending.isEmpty()) output.flush();
+                    }
+                } catch (Exception ignored) { /* reader reports loss */ }
+                shut(s);
+            });
             try {
-                s.setTcpNoDelay(true); heard = System.currentTimeMillis();
-                final DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 16384));
-                DataInputStream i = new DataInputStream(new BufferedInputStream(s.getInputStream(), 16384));
-                s.setSoTimeout(5000); o.writeInt(MAGIC); o.flush();
-                if (i.readInt() != MAGIC) throw new IOException("different game or version");
-                s.setSoTimeout(20000); state = ON;
-                thread("send", new Runnable() { public void run() {
-                    try { while (!closed) { byte[] b = out.poll(1, TimeUnit.SECONDS); if (b == null) b = new byte[]{'P'}; if (b.length == 0) { o.flush(); break; } o.writeInt(b.length); o.write(b); if (out.isEmpty()) o.flush(); } }
-                    catch (Exception e) { /* the reader reports the loss */ }
-                    shut(s);
-                } });
-                while (!closed) {
-                    int n = i.readInt(); if (n < 1 || n > MAX) throw new IOException("bad size");
-                    byte[] b = new byte[n]; i.readFully(b); heard = System.currentTimeMillis();
-                    if (b[0] != 'P' && (in.size() < 200 || b[0] != 'W' && in.size() < 600)) in.add(b);
+                s.setSoTimeout(10000);
+                while (!closed && sock == s) {
+                    int n = input.readInt();
+                    if (n < 1 || n > MAX) throw new IOException("bad size");
+                    byte[] b = new byte[n];
+                    input.readFully(b);
+                    heard = System.currentTimeMillis();
+                    if (b[0] == 'Q') quitting = true;
+                    if (!host && b[0] == 'R' && n == 17) {
+                        DataInputStream id = new DataInputStream(new ByteArrayInputStream(b, 1, 16));
+                        ticket = new UUID(id.readLong(), id.readLong());
+                    } else if (b[0] != 'P' && (in.size() < 200 || b[0] != 'W' && in.size() < 600)) in.add(b);
                 }
-            } catch (IOException e) { /* fall through */ }
-            shut(s); if (!closed) state = state == ON ? LOST : FAILED;
+            } catch (IOException ignored) { /* reconnect below */ }
+            shut(s);
+            if (closed || quitting) return;
+            state = ticket == null ? LOST : RECONNECTING;
+            until = System.nanoTime() + 60_000_000_000L;
+            pending.clear();
         }
-        public void send(byte[] b) { if (state == ON && (out.size() < 12 || b[0] != 'W' && out.size() < 400)) out.add(b); }
-        /** say goodbye, then close */
-        public void quit(boolean bye) { if (state == ON) { if (bye) out.add(new byte[]{'Q'}); out.add(new byte[0]); } else { closed = true; shut(sock); } state = OFF; }
+        public void send(byte[] b) {
+            if (b[0] == 'L' || b[0] == 'S') setup = b;
+            if (state == ON && (out.size() < 12 || b[0] != 'W' && out.size() < 400)) out.add(b);
+        }
+        public void quit(boolean bye) {
+            quitting = true;
+            if (state == ON) {
+                if (bye) out.add(new byte[]{'Q'});
+                out.add(new byte[0]);
+            } else { closed = true; shut(sock); }
+            state = OFF;
+        }
+    }
+
+    // The original MAGIC handshake remains valid for older Wi-Fi clients.
+    // Only a peer holding the private UUID can reattach to a reserved seat.
+    private static final int RESUME = 0x53545235;
+    private final Map<UUID,Peer> reserved = new ConcurrentHashMap<>();
+
+    private void accept(Socket s) {
+        try {
+            s.setTcpNoDelay(true);
+            s.setSoTimeout(5000);
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+            DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
+            out.writeInt(MAGIC); out.flush();
+            int mode = in.readInt();
+            Peer p;
+            if (mode == RESUME) {
+                p = reserved.remove(new UUID(in.readLong(), in.readLong()));
+                if (p == null || p.quitting || System.nanoTime() >= p.until) {
+                    if (p != null && !p.quitting) p.state = LOST;
+                    return;
+                }
+                try { out.writeInt(RESUME); out.flush(); }
+                catch (IOException e) { reserved.put(p.ticket, p); throw e; }
+            } else if (mode == MAGIC && !closed) {
+                p = new Peer();
+                p.ticket = UUID.randomUUID();
+                out.writeInt(17); out.writeByte('R');
+                out.writeLong(p.ticket.getMostSignificantBits());
+                out.writeLong(p.ticket.getLeastSignificantBits());
+                out.flush();
+                arrivals.add(p);
+            } else return;
+            p.run(s, in, out, true);
+            if (p.state != RECONNECTING || closed) return;
+            reserved.put(p.ticket, p);
+            long end = p.until;
+            while (!closed && !p.quitting && p.until == end && System.nanoTime() < end) {
+                try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+            }
+            if (p.until == end && reserved.remove(p.ticket, p) && !p.quitting) p.state = LOST;
+        } catch (IOException ignored) { /* invalid handshake */ }
+        finally { shut(s); }
     }
 
     public volatile int state = OFF; volatile boolean closed; public Peer link;
@@ -71,7 +148,7 @@ public class Net {
                 if (closed) { shut(ss); return; }
                 while (!closed) {
                     final Socket s = ss.accept();
-                    final Peer p = new Peer(); p.sock = s; arrivals.add(p); thread("peer", new Runnable() { public void run() { p.run(s); } });
+                    thread("peer", () -> accept(s));
                 }
             } catch (IOException e) { if (!closed) state = FAILED; }
         } });
@@ -116,11 +193,34 @@ public class Net {
     }
     public void join(final String ip) {
         final Peer p = new Peer(); link = p;
-        thread("join", new Runnable() { public void run() {
-            Socket s = new Socket(); p.sock = s;
-            try { s.connect(new InetSocketAddress(ip, TCP), 5000); } catch (Exception e) { shut(s); if (!p.closed) p.state = FAILED; return; }
-            p.run(s);
-        } });
+        thread("join", () -> {
+            while (!closed && !p.quitting) {
+                Socket s = new Socket();
+                p.sock = s;
+                try {
+                    s.connect(new InetSocketAddress(ip, TCP), 5000);
+                    s.setTcpNoDelay(true);
+                    s.setSoTimeout(5000);
+                    DataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+                    DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
+                    out.writeInt(p.ticket == null ? MAGIC : RESUME);
+                    if (p.ticket != null) {
+                        out.writeLong(p.ticket.getMostSignificantBits());
+                        out.writeLong(p.ticket.getLeastSignificantBits());
+                    }
+                    out.flush();
+                    if (in.readInt() != MAGIC || (p.ticket != null && in.readInt() != RESUME)) throw new IOException();
+                    if (!closed && !p.quitting) p.run(s, in, out, false);
+                } catch (IOException ignored) { /* retry below */ }
+                finally { shut(s); }
+                if (closed || p.quitting) return;
+                if (p.ticket == null || System.nanoTime() >= p.until) {
+                    p.state = p.state == CONNECTING ? FAILED : LOST;
+                    break;
+                }
+                try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
+            }
+        });
     }
     public void close() { closed = true; if (link != null) link.quit(true); shut(server); if (udp != null) udp.close(); }
 

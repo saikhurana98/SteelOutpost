@@ -2,8 +2,7 @@ import Foundation
 import Darwin
 import WebKit
 
-/// Serve only resources bundled with this app. The campaign and AI simulation
-/// work offline. The relay receives multiplayer traffic only.
+/// Use one verified snapshot for all requests, with an offline bundled default.
 final class BundleServer: NSObject, WKURLSchemeHandler {
     let root: URL
     private let mime = ["html": "text/html", "js": "text/javascript", "wasm": "application/wasm",
@@ -12,6 +11,15 @@ final class BundleServer: NSObject, WKURLSchemeHandler {
 
     init(root: URL) { self.root = root.standardizedFileURL }
 
+    private func read(_ file: URL) -> Data? {
+        #if SIDELOAD_UPDATES
+        if let files = GameUpdates.shared.files {
+            return files[String(file.path.dropFirst(root.path.count + 1))]
+        }
+        #endif
+        return try? Data(contentsOf: file, options: .mappedIfSafe)
+    }
+
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url, url.host == "game" else {
             task.didFailWithError(URLError(.badURL))
@@ -19,7 +27,7 @@ final class BundleServer: NSObject, WKURLSchemeHandler {
         }
         let file = root.appendingPathComponent(url.path).standardizedFileURL
         guard file.path.hasPrefix(root.path + "/"), let type = mime[file.pathExtension],
-              let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+              let data = read(file) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
@@ -52,6 +60,9 @@ final class BundleServer: NSObject, WKURLSchemeHandler {
     @MainActor
     static func makeView(root: URL) -> WKWebView {
         let config = WKWebViewConfiguration()
+        #if SIDELOAD_UPDATES
+        GameUpdates.shared.confirmBoot(in: config.userContentController)
+        #endif
         config.setURLSchemeHandler(BundleServer(root: root), forURLScheme: "outpost")
         let relay = "globalThis.outpostRelay = 'wss://steeloutpost.makesomething.in/ws'; globalThis.outpostIP = '\(wifiAddress())';"
         config.userContentController.addUserScript(WKUserScript(source: relay,

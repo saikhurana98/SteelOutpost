@@ -15,8 +15,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: in.makesomething.steeloutpost
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "5.2"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "5.3"
+        CURRENT_PROJECT_VERSION: "8"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Steel Outpost

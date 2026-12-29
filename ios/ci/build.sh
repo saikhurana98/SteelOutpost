@@ -41,7 +41,7 @@ for sdk in iphonesimulator iphoneos; do
   xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
     -configuration "$config" -destination "generic/platform=$platform" \
     -derivedDataPath "$PWD/target/ios" -disableAutomaticPackageResolution \
-    CODE_SIGNING_ALLOWED=NO clean build
+    'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SIDELOAD_UPDATES' CODE_SIGNING_ALLOWED=NO clean build
   app="target/ios/Build/Products/$config-$sdk/SteelOutpost.app"
   test -x "$app/SteelOutpost"
   xcrun lipo "$app/SteelOutpost" -verify_arch arm64

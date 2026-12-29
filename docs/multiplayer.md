@@ -29,6 +29,12 @@ Choose Green Land, Desert or Snow. Difficulty changes how computer players build
 
 The host runs the simulation. When another player leaves a larger match, a computer player takes over. Leaving a duel awards the other player the win. Closing the host ends the room. The pause menu leaves a connected game running.
 
+## Reconnecting
+
+Stay in the same app or browser tab if the connection drops. The game retries automatically for up to 60 seconds after detecting the interruption. The room keeps your seat or spectator role. A match can advance during the outage. The next snapshot restores the current battlefield. Commands sent while disconnected may be lost.
+
+The host must keep the simulation open. While the host is unreachable, the relay temporarily hides the room from discovery. It restores the listing when the host reconnects. Leaving voluntarily releases a seat immediately. A room ID alone cannot reclaim a seat. Restarting the relay, reloading the page or killing the app loses the in-memory session.
+
 ## Tips for spectators
 
 - **Watch LAN** and **Watch WAN** switch networks from the viewing screen. Pick a listed game, type the host IP or enter a WAN code.

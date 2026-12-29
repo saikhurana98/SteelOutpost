@@ -11,6 +11,7 @@ import com.steeloutpost.core.*;
 import in.makesomething.steeloutpost.R;
 
 public class MainActivity extends Activity implements Plat {
+    private GameUpdates updates;
     Game game; GameView view; SoundPool pool; final int[] snd = new int[8]; WifiManager.MulticastLock lock; SharedPreferences prefs;
 
     @Override protected void onCreate(Bundle b) {
@@ -23,10 +24,11 @@ public class MainActivity extends Activity implements Plat {
         for (int i = 0; i < r.length; i++) snd[i] = pool.load(this, r[i], 1);
         Net.factory = RoomNet::new;
         game = new Game(this); view = new GameView(this, game); view.pen.assets = getAssets(); setContentView(view); full();
+        updates = new GameUpdates(this); updates.check();
     }
     void full() { view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) full(); }
-    @Override protected void onResume() { super.onResume(); view.start(); }
+    @Override protected void onResume() { super.onResume(); view.start(); updates.onResume(); }
     @Override protected void onPause() { view.stop(); game.sleep(); super.onPause(); }
     @Override protected void onDestroy() { pool.release(); multicast(false); super.onDestroy(); }
     @Override public void onBackPressed() { if (!game.back()) super.onBackPressed(); }

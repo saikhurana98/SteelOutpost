@@ -1,6 +1,6 @@
 import {createServer} from "node:http";
 import {readFileSync, readdirSync} from "node:fs";
-import {randomInt} from "node:crypto";
+import {randomInt,randomBytes} from "node:crypto";
 import {extname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {isIPv4,SocketAddress} from "node:net";
@@ -32,7 +32,7 @@ function network(req,local) {
     return {group:"v6:"+words.slice(0,4).join(":")};
   } catch { return {}; }
 }
-const rooms=new Map(), clients=new Map();
+const rooms=new Map(), clients=new Map(), tickets=new Map();
 const assets=new Map();
 const mime={".webmanifest":"application/manifest+json",".wasm":"application/wasm",".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",
   ".proto":"text/plain",".webp":"image/webp",".wav":"audio/wav",".png":"image/png"};
@@ -68,19 +68,68 @@ function listen(port,local) {
     console.log("Steel Outpost listening on port", server.address().port);
   });
 }
-function send(ws,kind,peer=0,payload,room,address) {
+function send(client,kind,peer=0,payload,room,address,ticket) {
+  const ws=client?.ws;
   if(ws?.readyState!==1) return;
   if(ws.bufferedAmount>2_000_000) return ws.terminate();
   if(ws.bufferedAmount>512000 && payload?.[0]===87) return;
-  ws.send(Frame.encode({kind,peer,payload,room,address}).finish());
+  ws.send(Frame.encode({kind,peer,payload,room,address,ticket}).finish());
+}
+// A room owns logical peers, never raw sockets. Only an opted-in peer can
+// reattach. A deliberate exit, kick or protocol violation ends its lease.
+const grace=60_000;
+function issue(client,enabled) {
+  if(!enabled) return;
+  client.ticket=randomBytes(32).toString("hex");
+  tickets.set(client.ticket,client);
+  return client.ticket;
+}
+function remove(client) {
+  if(!client?.room) return;
+  const r=client.room;
+  client.room=null;
+  clearTimeout(client.timer);
+  tickets.delete(client.ticket);
+  client.ws?.close(1000);
+  if(client===r.host) {
+    rooms.delete(r.code);
+    for(const guest of r.guests.values()) remove(guest);
+  } else {
+    r.guests.delete(client.id);
+    if(r.host.ws) send(r.host,Kind.LEFT,client.id);
+    else r.departed.push(client.id);
+  }
+}
+function suspend(client) {
+  if(!client.ticket) return remove(client);
+  client.until=Date.now()+grace;
+  client.timer=setTimeout(()=>remove(client),grace).unref();
+  if(client===client.room.host) {
+    for(const guest of client.room.guests.values()) send(guest,Kind.HOST_AWAY);
+  }
+}
+function restore(client) {
+  const r=client.room;
+  send(client,Kind.RESUMED,0,undefined,r.code,r.address);
+  if(client===r.host) {
+    for(const id of r.departed.splice(0)) send(client,Kind.LEFT,id);
+    for(const guest of r.guests.values()) {
+      send(guest,Kind.HOST_BACK);
+      if(guest.hello && !guest.setup) send(client,Kind.DATA,guest.id,guest.hello);
+    }
+  } else {
+    if(!r.host.ws) send(client,Kind.HOST_AWAY);
+    if(client.setup) send(client,Kind.DATA,0,client.setup);
+  }
 }
 sockets.on("connection",(ws,net)=>{
-  const client={room:null, id:0, role:null, alive:true, budget:400, since:Date.now()};
+  let client={ws,room:null, id:0, role:null, alive:true, budget:400, since:Date.now()};
   clients.set(ws,client);
   ws.on("error",()=>ws.terminate());
   ws.on("pong",()=>{client.alive=true;});
   const timeout=setTimeout(()=>{if(!client.room && !client.browsing) ws.terminate();},8000);
   ws.on("message",(raw,binary)=>{
+    if(client.ws!==ws || ws.readyState!==1) return;
     const now=Date.now();
     client.budget=Math.min(400,client.budget+(now-client.since)*.25);
     client.since=now;
@@ -90,10 +139,24 @@ sockets.on("connection",(ws,net)=>{
     const {kind,peer,payload}=msg;
     const r=client.room;
     if(!r) {
+      if(kind===Kind.RESUME) {
+        const prior=tickets.get(msg.ticket);
+        if(!prior || !prior.room || (prior.until && now>=prior.until)) return ws.close(1008);
+        clearTimeout(prior.timer);
+        const stale=prior.ws;
+        client=prior;
+        client.until=0;
+        client.ws=ws;
+        client.alive=true;
+        clients.set(ws,client);
+        stale?.terminate();
+        restore(client);
+        return;
+      }
       if(kind===Kind.BROWSE) {
         if(client.browsing && now-client.browsing<1000) return;
         client.browsing=now;
-        const matches=[...rooms.values()].filter(r=>net.group && r.group===net.group)
+        const matches=[...rooms.values()].filter(r=>r.host.ws && net.group && r.group===net.group)
           .map(({code,name,playing,address})=>({code,name,playing,address}));
         ws.send(Frame.encode({kind:Kind.LISTING,matches}).finish());
         return;
@@ -101,22 +164,22 @@ sockets.on("connection",(ws,net)=>{
       if(kind===Kind.CREATE && rooms.size<64) {
         let code;
         do {code=String(randomInt(100000,1000000));} while(rooms.has(code));
-        client.room={code,group:net.group,address:privateIP(msg.address)?msg.address:net.address,host:ws,guests:new Map(),next:1,name:msg.name.trim().slice(0,14)||"Player",playing:false};
+        client.room={code,group:net.group,address:privateIP(msg.address)?msg.address:net.address,host:client,departed:[],guests:new Map(),next:1,name:msg.name.trim().slice(0,14)||"Player",playing:false};
         rooms.set(code,client.room);
-        send(ws,Kind.CREATED,0,undefined,code,client.room.address);
+        send(client,Kind.CREATED,0,undefined,code,client.room.address,issue(client,msg.resumable));
       } else if(kind===Kind.JOIN) {
         let room=rooms.get(msg.room);
         if (!msg.room && net.group && privateIP(msg.address)) {
-          const found=[...rooms.values()].filter(r=>r.group===net.group && r.address===msg.address);
+          const found=[...rooms.values()].filter(r=>r.host.ws && r.group===net.group && r.address===msg.address);
           if(found.length===1) room=found[0];
         }
-        if(!room) return ws.close(1008);
+        if(!room?.host.ws) return ws.close(1008);
         if(room.guests.size>=15) return ws.close(1008);
         client.room=room;
         client.id=room.next++;
-        room.guests.set(client.id,ws);
+        room.guests.set(client.id,client);
         send(room.host,Kind.CONNECTED,client.id);
-        send(ws,Kind.CONNECTED,0,undefined,room.code);
+        send(client,Kind.CONNECTED,0,undefined,room.code,undefined,issue(client,msg.resumable));
       } else ws.close(1008);
       return;
     }
@@ -124,33 +187,34 @@ sockets.on("connection",(ws,net)=>{
       ws.send(Frame.encode({kind:Kind.PONG,sequence:msg.sequence}).finish());
       return;
     }
-    if(r.host===ws) {
+    if(kind===Kind.LEAVE) return remove(client);
+    if(r.host===client) {
       if(kind===Kind.ADDRESS && privateIP(msg.address)) { r.address=msg.address; return; }
       if(kind===Kind.STARTED || kind===Kind.WAITING) { r.playing=kind===Kind.STARTED; return; }
       const target=r.guests.get(peer);
-      if(kind===Kind.DROP) target?.close();
-      else if(kind===Kind.DATA && payload.length) send(target,Kind.DATA,0,payload);
+      if(kind===Kind.DROP) remove(target);
+      else if(target && kind===Kind.DATA && payload.length) {
+        // Replay setup if the guest missed the lobby-to-battle transition.
+        if((payload[0]===76 || payload[0]===83) && payload.length<=4096) target.setup=Buffer.from(payload);
+        send(target,Kind.DATA,0,payload);
+      }
       return;
     }
-    if(kind===Kind.DROP) return ws.close();
+    if(kind===Kind.DROP) return remove(client);
     if(kind!==Kind.DATA || !payload.length || payload.length>1024) return ws.close(1008);
     const op=String.fromCharCode(payload[0]);
-    if(!client.role && (op==="V" || op==="N")) client.role=op;
+    if(!client.role && (op==="V" || op==="N")) { client.role=op; client.hello=Buffer.from(payload); }
     else if(op!=="Q" && !(client.role==="N" && (op==="C" || op==="M"))) return ws.close(1008);
     send(r.host,Kind.DATA,client.id,payload);
   });
-  ws.on("close",()=>{
+  ws.on("close",code=>{
     clearTimeout(timeout);
     clients.delete(ws);
-    const r=client.room;
-    if(!r) return;
-    if(ws===r.host) {
-      rooms.delete(r.code);
-      for(const g of r.guests.values()) g.close();
-    } else {
-      r.guests.delete(client.id);
-      send(r.host,Kind.LEFT,client.id);
-    }
+    if(client.ws!==ws) return;
+    client.ws=null;
+    if(!client.room) return;
+    if(code===1008 || code===1003) remove(client);
+    else suspend(client);
   });
 });
 setInterval(()=>{

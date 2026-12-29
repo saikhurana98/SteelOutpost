@@ -18,10 +18,12 @@ public final class RoomNet extends Net {
     private volatile String code;
     private volatile String address;
     private boolean browsing, spectators;
+    private volatile boolean ended, hostAway, restoring;
+    private volatile String ticket = "";
 
     public RoomNet() { this("https://steeloutpost.makesomething.in"); }
     public RoomNet(String origin) { this.origin = origin; }
-    @Override public int ping() { return latency; }
+    @Override public int ping() { return restoring || hostAway || (link != null && link.state == RECONNECTING) ? -4 : latency; }
     @Override public String room() { return code; }
     @Override public String address() { return address; }
 
@@ -70,34 +72,53 @@ public final class RoomNet extends Net {
     private void open(final Frame.Builder hello) {
         latency = -1;
         thread("rooms", () -> {
-            try {
-                WebSocket ws = new WebSocketFactory().createSocket(origin.replaceFirst("^http","ws")+"/ws",7000)
-                    .addHeader("Origin",origin).addListener(new WebSocketAdapter() {
-                        @Override public void onBinaryMessage(WebSocket ws, byte[] data) throws Exception {
-                            if (!closed) receive(Frame.parseFrom(data));
+            long deadline = 0;
+            while (!closed && !ended) {
+                WebSocket ws = null;
+                try {
+                    ws = new WebSocketFactory().createSocket(origin.replaceFirst("^http","ws")+"/ws",7000)
+                        .addHeader("Origin",origin).addListener(new WebSocketAdapter() {
+                            @Override public void onBinaryMessage(WebSocket source, byte[] data) throws Exception {
+                                if (!closed && socket == source) receive(Frame.parseFrom(data));
+                            }
+                            @Override public void onCloseFrame(WebSocket source, WebSocketFrame frame) {
+                                int status = frame.getCloseCode();
+                                if (socket == source && (status == 1000 || status == 1003 || status == 1008)) ended = true;
+                            }
+                        });
+                    socket = ws;
+                    if (closed) return;
+                    ws.connect();
+                    if (closed) return;
+                    if (restoring) emit(Frame.newBuilder().setKind(Kind.RESUME).setTicket(ticket));
+                    else if (!browsing) emit(hello.setResumable(true));
+                    probe = 0;
+                    int missed = 0;
+                    while (!closed && !ended && ws.isOpen()) {
+                        if (restoring && System.nanoTime() >= deadline) break;
+                        if (!restoring) deadline = 0;
+                        if (browsing) emit(hello);
+                        else {
+                            if (probe == 0) missed = 0;
+                            else if (++missed >= 4) break;
+                            probe = System.nanoTime();
+                            emit(Frame.newBuilder().setKind(Kind.PING).setSequence(++sequence));
                         }
-                        @Override public void onDisconnected(WebSocket ws, WebSocketFrame a, WebSocketFrame b, boolean remote) {
-                            disconnected();
-                        }
-                    });
-                socket = ws;
-                if (closed) return;
-                ws.connect();
-                if (closed) { ws.disconnect(); return; }
-                if (!browsing) emit(hello);
-                while (!closed && ws.isOpen()) {
-                    if (browsing) emit(hello);
-                    else {
-                        if (probe != 0) latency = -1;
-                        probe = System.nanoTime();
-                        emit(Frame.newBuilder().setKind(Kind.PING).setSequence(++sequence));
+                        Thread.sleep(2000);
                     }
-                    Thread.sleep(2000);
-                }
-            } catch (Exception e) { disconnected(); }
+                } catch (Exception ignored) { /* Retry only an established session. */ }
+                finally { if (ws != null) ws.disconnect(); }
+                if (closed || ended || ticket.isEmpty()) break;
+                if (deadline == 0 || !restoring) deadline = System.nanoTime() + 60_000_000_000L;
+                if (System.nanoTime() >= deadline) break;
+                restoring = true;
+                try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
+            }
+            if (!closed) disconnected();
         });
     }
     private void disconnected() {
+        restoring = hostAway = false;
         code = null;
         latency = -2;
         for (Remote p : peers.values()) p.state = p.state == ON ? LOST : FAILED;
@@ -106,7 +127,14 @@ public final class RoomNet extends Net {
     private void receive(Frame frame) {
         int id = frame.getPeer();
         Remote p = peers.get(id);
+        if (!frame.getTicket().isEmpty()) ticket = frame.getTicket();
         switch (frame.getKind()) {
+            case RESUMED:
+                restoring = hostAway = false;
+                if (link == null) playing(live);
+                break;
+            case HOST_AWAY: hostAway = true; break;
+            case HOST_BACK: hostAway = false; break;
             case CREATED:
                 code = frame.getRoom();
                 playing(live);
@@ -147,6 +175,7 @@ public final class RoomNet extends Net {
         }
     }
     @Override public void close() {
+        if (!browsing) emit(Frame.newBuilder().setKind(Kind.LEAVE));
         super.close();
         WebSocket ws = socket;
         if (ws != null) ws.disconnect();

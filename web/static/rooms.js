@@ -1,6 +1,6 @@
 "use strict";
 globalThis.rooms = (() => {
-  let Frame, Kind, instance, socket, directory, listingTimer;
+  let Frame, Kind, instance, socket, directory, listingTimer, retry, probeTimer, deadline;
   const url = globalThis.outpostRelay ?? (location.protocol==="https:" ? "wss://" : "ws://")+location.host+"/ws";
   const lanDialog=document.querySelector("#lan");
   const address=document.querySelector("#address");
@@ -62,46 +62,79 @@ globalThis.rooms = (() => {
       this.close();
       this.live=false;
       this.address=globalThis.outpostIP || null;
-      const ws=socket=new WebSocket(this.url);
-      ws.binaryType="arraybuffer";
-      let sequence=0, timer;
-      const probes=new Map();
-      const probe=()=>{
-        if(socket!==ws || ws.readyState!==1) return;
-        probes.set(++sequence,performance.now());
-        if(probes.delete(sequence-4)) this.ping=-1;
-        ws.send(Frame.encode({kind:Kind.PING,sequence}).finish());
+      let ticket="", until=0, away=false;
+      const finish=()=>{
+        clearTimeout(retry); clearTimeout(deadline); clearInterval(probeTimer);
+        const old=socket; socket=null; old?.close();
+        this.ping=-2; this.code=null; notify(0,4);
       };
-      this.ping=-1;
-      ws.onopen=()=>{
-        if(socket!==ws) return;
-        const byIP=code.includes(".");
-        ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,room:byIP ? "" : code,
-          address:byIP ? code : this.address,name:outpost.name()}).finish());
-        if(this.live) emit(Kind.STARTED);
-        probe();
-        timer=setInterval(probe,2000);
+      const open=()=>{
+        const ws=socket=new WebSocket(this.url);
+        ws.binaryType="arraybuffer";
+        let sequence=0;
+        const probes=new Map();
+        const probe=()=>{
+          if(socket!==ws || ws.readyState!==1) return;
+          probes.set(++sequence,performance.now());
+          if(probes.delete(sequence-4)) { ws.close(); return; }
+          ws.send(Frame.encode({kind:Kind.PING,sequence}).finish());
+        };
+        this.ping=-1;
+        ws.onopen=()=>{
+          if(socket!==ws) return;
+          const byIP=code.includes(".");
+          if(ticket) ws.send(Frame.encode({kind:Kind.RESUME,ticket}).finish());
+          else ws.send(Frame.encode({kind:code ? Kind.JOIN : Kind.CREATE,resumable:true,room:byIP ? "" : code,
+            address:byIP ? code : this.address,name:outpost.name()}).finish());
+          if(!ticket && this.live) emit(Kind.STARTED);
+          probe();
+          probeTimer=setInterval(probe,2000);
+        };
+        ws.onmessage=e=>{
+          if(socket!==ws) return;
+          const msg=Frame.decode(new Uint8Array(e.data));
+          if(msg.ticket) ticket=msg.ticket;
+          switch(msg.kind) {
+            case Kind.RESUMED:
+              until=0; clearTimeout(deadline); away=false; this.ping=-1;
+              if(!code) emit(this.live ? Kind.STARTED : Kind.WAITING);
+              break;
+            case Kind.HOST_AWAY: away=true; this.ping=-4; break;
+            case Kind.HOST_BACK: away=false; this.ping=-1; break;
+            case Kind.PONG:
+              if(probes.has(msg.sequence)) {
+                if(!away && !until) this.ping=Math.round(performance.now()-probes.get(msg.sequence));
+                probes.delete(msg.sequence);
+              }
+              break;
+            case Kind.CREATED: this.code=msg.room; this.address=msg.address || this.address; notify(0,0); break;
+            case Kind.CONNECTED: notify(msg.peer,1); break;
+            case Kind.DATA: notify(msg.peer,2,new Int8Array(msg.payload)); break;
+            case Kind.LEFT: notify(msg.peer,3); break;
+          }
+        };
+        ws.onclose=event=>{
+          if(socket!==ws) return;
+          clearInterval(probeTimer);
+          if(!ticket || [1000,1003,1008].includes(event.code)) return finish();
+          if(!until) {
+            until=Date.now()+60000;
+            deadline=setTimeout(finish,60000);
+          }
+          if(Date.now()>=until) return finish();
+          this.ping=-4;
+          retry=setTimeout(open,1000);
+        };
       };
-      ws.onmessage=e=>{
-        if(socket!==ws) return;
-        const msg=Frame.decode(new Uint8Array(e.data));
-        switch(msg.kind) {
-          case Kind.PONG:
-            if(probes.has(msg.sequence)) {
-              this.ping=Math.round(performance.now()-probes.get(msg.sequence));
-              probes.delete(msg.sequence);
-            }
-            break;
-          case Kind.CREATED: this.code=msg.room; this.address=msg.address || this.address; notify(0,0); break;
-          case Kind.CONNECTED: notify(msg.peer,1); break;
-          case Kind.DATA: notify(msg.peer,2,new Int8Array(msg.payload)); break;
-          case Kind.LEFT: notify(msg.peer,3); break;
-        }
-      };
-      ws.onclose=()=>{ clearInterval(timer); if(socket===ws){ this.ping=-2; this.code=null; socket=null; notify(0,4); } };
+      open();
     },
     send(id,bytes) { emit(Kind.DATA,id,new Uint8Array(bytes)); },
     drop(id) { emit(Kind.DROP,id); },
-    close() { clearInterval(listingTimer); directory?.close(); directory=null; const ws=socket; socket=null; this.code=null; ws?.close(); }
+    close() {
+      clearTimeout(retry); clearTimeout(deadline); clearInterval(probeTimer);
+      clearInterval(listingTimer); directory?.close(); directory=null;
+      if(socket?.readyState===1) emit(Kind.LEAVE);
+      const ws=socket; socket=null; this.code=null; ws?.close();
+    }
   };
 })();

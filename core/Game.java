@@ -440,7 +440,7 @@ public class Game {
             float x = screen == LOBBY ? vw - 120 : 98, y = screen == LOBBY ? 60 : TOP + 82;
             g.color(0xED101510); g.rrect(x - 84, y - 20, 168, 40, 10);
             g.color(pingColour(ms));
-            g.text(ms == -2 ? "OFFLINE" : ms < 0 ? "PING …" : "PING  " + ms + " ms", x, y, 22, 1, 155);
+            g.text(ms == -4 ? "RECONNECTING…" : ms == -2 ? "OFFLINE" : ms < 0 ? "PING …" : "PING  " + ms + " ms", x, y, 22, 1, 155);
         }
         if (msgT > 0 && msg.length() > 0) { float y = screen == PLAY ? 720 - BAR - 36 : screen == LOBBY && !guest ? 452 : screen == LOBBY ? 512 : 676, tw = Math.min(vw - 80, msg.length() * 14.5f + 56); g.color(0xF0101510); g.rrect(vw / 2 - tw / 2, y - 25, tw, 50, 14); g.color(INK); g.text(msg, vw / 2, y, 27, 1, tw - 28); }
     }

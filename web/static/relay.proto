@@ -20,6 +20,11 @@ message Frame {
     STARTED = 12;
     WAITING = 13;
     ADDRESS = 14;
+    RESUME = 15;
+    RESUMED = 16;
+    LEAVE = 17;
+    HOST_AWAY = 18;
+    HOST_BACK = 19;
   }
   Kind kind = 1;
   uint32 peer = 2;
@@ -30,6 +35,9 @@ message Frame {
   string name = 6;
   repeated Match matches = 7;
   string address = 8;
+  bool resumable = 9;
+  // Private bearer credential. Never included in Match or sent to another peer.
+  string ticket = 10;
 }
 message Match {
   string code = 1;

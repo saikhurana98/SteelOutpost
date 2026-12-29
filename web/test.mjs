@@ -12,6 +12,10 @@ async function page() {
   p.on("pageerror",e=>{errors.push(e); console.log(e);});
   p.on("console",m=>{if(m.type()==="error") console.log(m.text().slice(0,300));});
   await p.addInitScript(()=>{
+    const NativeSocket=window.WebSocket;
+    window.WebSocket=class extends NativeSocket {
+      constructor(...args) { super(...args); window.lastGameSocket=this; }
+    };
     // Capture what is actually painted, including ping colors.
     const draw=CanvasRenderingContext2D.prototype.fillText;
     window.labels={};
@@ -110,6 +114,16 @@ try {
   await c.waitForFunction(()=>Object.keys(labels).some(s=>/^0:0[2-9]|^0:[1-5][0-9]/.test(s)),null,{timeout:10000});
   assert.equal(await c.evaluate(()=>!!labels["STEEL MILL"]),false);
   console.log("Two players, team switch, late read-only spectator and live snapshots OK");
+  for(const [peer,label] of [[b,"STEEL MILL"],[c,"SPECTATOR"],[a,"STEEL MILL"]]) {
+    await peer.evaluate(()=>lastGameSocket.close());
+    await sees(peer,"RECONNECTING");
+    await peer.waitForFunction(()=>rooms.ping>=0);
+    await sees(peer,label);
+    assert.equal(await a.evaluate(()=>rooms.code),code);
+    assert.equal(await c.evaluate(()=>!!labels["STEEL MILL"]),false);
+  }
+  await c.waitForFunction(()=>Object.entries(labels).some(([k,[,t]])=>/^0:(0[6-9]|[1-5]\d)/.test(k) && performance.now()-t<500));
+  console.log("Player, spectator and host resumed in the same room with live snapshots");
   for(const [ms,colour] of [[99,"#83eb89"],[100,"#ffd34f"],[500,"#ffd34f"],[501,"#ff7474"]]) {
     await c.evaluate(n=>rooms.ping=n,ms);
     await sees(c,"PING  "+ms+" ms");
