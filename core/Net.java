@@ -5,8 +5,11 @@ import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Up to 6 phones on the same Wi-Fi or hotspot. One phone hosts. No internet server is used. */
+/** Local multiplayer on the same Wi-Fi or hotspot. One phone hosts. No internet server is used. */
 public class Net {
+    public static int ping() { return -1; }
+    public static final boolean ROOMS = false;
+    public static boolean available() { return myIp() != null; }
     public static final int TCP = 47811, UDP = 47812; static final int MAX = 200000, MAGIC = 0x53544F35;
     static final byte[] ASK = "STEELOUTPOST?5".getBytes(), ANS = "STEELOUTPOST!5".getBytes();
     public static final int OFF = 0, WAITING = 1, CONNECTING = 2, ON = 3, FAILED = 4, LOST = 5;
@@ -58,7 +61,7 @@ public class Net {
                 ServerSocket ss = new ServerSocket(); ss.setReuseAddress(true); ss.bind(new InetSocketAddress(TCP), 8); server = ss;
                 if (closed) { shut(ss); return; }
                 while (!closed) {
-                    final Socket s = ss.accept(); if (!open) { shut(s); continue; }
+                    final Socket s = ss.accept();
                     final Peer p = new Peer(); p.sock = s; arrivals.add(p); thread("peer", new Runnable() { public void run() { p.run(s); } });
                 }
             } catch (IOException e) { if (!closed) state = FAILED; }
@@ -70,7 +73,7 @@ public class Net {
                 byte[] nm = name.getBytes("UTF-8"); byte[] rep = Arrays.copyOf(ANS, ANS.length + Math.min(nm.length, 40)); System.arraycopy(nm, 0, rep, ANS.length, rep.length - ANS.length);
                 while (!closed) {
                     DatagramPacket p = new DatagramPacket(new byte[100], 100); d.receive(p);
-                    if (open && starts(p, ASK)) d.send(new DatagramPacket(rep, rep.length, p.getAddress(), p.getPort()));
+                    if (starts(p, ASK)) d.send(new DatagramPacket(rep, rep.length, p.getAddress(), p.getPort()));
                 }
             } catch (IOException e) { /* the other players can still type the address */ }
         } });

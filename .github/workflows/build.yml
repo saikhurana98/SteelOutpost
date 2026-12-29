@@ -1,0 +1,56 @@
+name: Game builds
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: mvn -B -ntp clean package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: target/web
+      - run: |
+          mkdir -p target/desktop
+          javac -d target/desktop core/*.java desktop/*.java
+          java -cp target/desktop Sim
+      - run: npx playwright install --with-deps chromium webkit
+      - run: |
+          node web/server.mjs &
+          sleep 1
+          npm test
+          WEBKIT=1 npm test
+  ios:
+    needs: game
+    if: always() && !cancelled()
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: target/web
+      - name: Build the iOS simulator app
+        run: |
+          xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath target/ios \
+            CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent target/ios/Build/Products/Debug-iphonesimulator/SteelOutpost.app target/SteelOutpost-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-simulator
+          path: target/SteelOutpost-simulator.zip

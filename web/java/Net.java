@@ -1,0 +1,93 @@
+package com.steeloutpost.core;
+
+import java.util.*;
+import org.teavm.jso.JSBody;
+
+/** One browser socket per game. The relay multiplexes peers by connection ID. */
+public class Net {
+    public static final boolean ROOMS = true;
+    public static final int OFF=0, WAITING=1, CONNECTING=2, ON=3, FAILED=4, LOST=5;
+    static Net current;
+    int state = OFF;
+    boolean open = true;
+    Object server;
+    Peer link;
+    final ArrayDeque<Peer> arrivals = new ArrayDeque<>();
+    final Map<String,String> found = new HashMap<>();
+    final Map<Integer,Peer> peers = new HashMap<>();
+
+    public static class Peer {
+        final ArrayDeque<byte[]> in = new ArrayDeque<>();
+        int state = CONNECTING, slot = -1, id;
+        long heard;
+        boolean named;
+        Peer(int id) { this.id = id; }
+        public void send(byte[] data) { if (state == ON) write(id, data); }
+        public void quit(boolean bye) {
+            if (bye) send(new byte[]{'Q'});
+            if (state == ON) drop(id);
+            state = OFF;
+        }
+    }
+
+    @JSBody(params={"id","data"}, script="globalThis.rooms.send(id,data);")
+    static native void write(int id, byte[] data);
+    @JSBody(params={"id"}, script="globalThis.rooms.drop(id);")
+    static native void drop(int id);
+    @JSBody(params={"code"}, script="globalThis.rooms.connect(code);")
+    static native void connect(String code);
+    @JSBody(script="globalThis.rooms.close();")
+    static native void disconnect();
+    @JSBody(script="return globalThis.rooms.code;")
+    public static native String myIp();
+    @JSBody(script="return !!globalThis.rooms.url;")
+    public static native boolean available();
+
+    @JSBody(script="return globalThis.rooms.ping;")
+    public static native int ping();
+
+    public void host(String name) {
+        current = this;
+        state = WAITING;
+        if (available()) connect("");
+    }
+    public void search() {}
+    public void join(String code) {
+        current = this;
+        link = new Peer(0);
+        peers.put(0, link);
+        connect(code);
+    }
+    public void close() {
+        if (current == this) {
+            current = null;
+            disconnect();
+        }
+    }
+
+    static void receive(int id, int event, byte[] data) {
+        Net n = current;
+        if (n == null) return;
+        if (event == 0) { n.server = n; n.state = ON; return; }
+        if (event == 4) {
+            n.state = FAILED;
+            n.server = null;
+            for (Peer p : n.peers.values()) p.state = p.state == ON ? LOST : FAILED;
+            return;
+        }
+        Peer p = n.peers.get(id);
+        if (event == 1) {
+            if (p == null) {
+                if (n.link != null || n.peers.size() >= 24) { drop(id); return; }
+                p = new Peer(id);
+                n.peers.put(id,p);
+                n.arrivals.add(p);
+            }
+            p.state = ON;
+        }
+        if (p == null) return;
+        p.heard = System.currentTimeMillis();
+        if (event == 2 && p.state == ON && p.in.size() < 200) p.in.add(data);
+        if (event == 3) { n.peers.remove(id); p.state = LOST; }
+    }
+}

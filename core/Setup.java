@@ -18,5 +18,7 @@ public class Setup {
         Setup s = new Setup(); s.seed = i.readInt(); s.style = World.chk(i.readByte(), 0, 2); s.hard = World.chk(i.readByte(), 0, 3); s.boss = i.readBoolean();
         for (int k = 0; k < World.N; k++) { s.kind[k] = World.chk(i.readByte(), 0, 3); s.name[k] = clean(i.readUTF()); } return s;
     }
-    public static String clean(String n) { n = n.trim(); return n.length() > 14 ? n.substring(0, 14) : n; }
+    public static String clean(String n) { n = n.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
+        if (n.length() <= 14) return n;
+        return n.substring(0, Character.isHighSurrogate(n.charAt(13)) ? 13 : 14); }
 }

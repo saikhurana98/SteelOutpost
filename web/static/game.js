@@ -1,0 +1,136 @@
+"use strict";
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d", {alpha:false});
+const statusLine = document.querySelector("#status");
+const dialog = document.querySelector("dialog");
+const input = dialog.querySelector("input");
+const sheets = [], patterns = [], sounds = [], tinted = new Map();
+const images = ["units","units_t","world","world_t","fx","ground0","ground1","ground2","menu","units2","units2_t"];
+const audioNames = ["click","shot","rocket","boom","built","win","lose","error"];
+let audio, api, width, scale, previous;
+
+function size() {
+  const box = canvas.parentElement.getBoundingClientRect();
+  scale = Math.min(box.height / 720, box.width / 1100);
+  width = Math.min(1780, box.width / scale);
+  canvas.style.width = width * scale + "px";
+  canvas.style.height = 720 * scale + "px";
+  const resolution = Math.min(2, scale * devicePixelRatio);
+  canvas.width = Math.round(width * resolution);
+  canvas.height = Math.round(720 * resolution);
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / 720, 0, 0);
+  ctx.lineCap = "round";
+  ctx.textBaseline = "middle";
+}
+new ResizeObserver(size).observe(canvas.parentElement);
+size();
+
+// Cache only the visible sprite rectangles. Eight full sets of atlases are too large on phones.
+function tintSprite(sh, sx, sy, sw, shh, tint) {
+  const key = [sh,sx,sy,sw,shh,tint].join("/");
+  let img = tinted.get(key);
+  if (img) return img;
+  img = document.createElement("canvas");
+  img.width = sw; img.height = shh;
+  const g = img.getContext("2d", {willReadFrequently:true});
+  g.drawImage(sheets[sh],sx,sy,sw,shh,0,0,sw,shh);
+  const pixels = g.getImageData(0,0,sw,shh), p = pixels.data;
+  const r = (tint>>16 & 255)/255, green = (tint>>8 & 255)/255, b = (tint & 255)/255;
+  for (let i=0;i<p.length;i+=4) { p[i]*=r; p[i+1]*=green; p[i+2]*=b; }
+  g.putImageData(pixels,0,0);
+  if (tinted.size >= 750) tinted.delete(tinted.keys().next().value);
+  tinted.set(key,img);
+  return img;
+}
+function read(k, fallback) {
+  try { return localStorage.getItem("steel."+k) ?? fallback; } catch { return fallback; }
+}
+function save(k,v) { try { localStorage.setItem("steel."+k,v); } catch {} }
+dialog.querySelector("form").onsubmit = () => save("name",input.value.trim() || "Player");
+document.querySelector("#cancel").onclick = () => dialog.close();
+globalThis.outpost = {
+  load(k,d) { return Number(read(k,d)) | 0; }, save,
+  name() { return read("name","Player"); },
+  rename() { input.value = this.name(); dialog.showModal(); input.select(); },
+  sound(id,vol) {
+    if (!sounds[id] || audio?.state !== "running") return;
+    const source=audio.createBufferSource(), gain=audio.createGain();
+    source.buffer=sounds[id]; gain.gain.value=vol;
+    source.connect(gain).connect(audio.destination); source.start();
+  },
+  color(c) { ctx.fillStyle=ctx.strokeStyle="rgba("+(c>>16 & 255)+","+(c>>8 & 255)+","+(c & 255)+","+(c>>>24)/255+")"; },
+  rect(x,y,w,h) { ctx.fillRect(x,y,w,h); },
+  rrect(x,y,w,h,r) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill(); },
+  circle(x,y,r) { ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.fill(); },
+  ring(x,y,r,w) { ctx.lineWidth=w; ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.stroke(); },
+  line(x,y,x2,y2,w) { ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke(); },
+  poly(xy) { ctx.beginPath(); for(let i=0;i<xy.length;i+=2) ctx.lineTo(xy[i],xy[i+1]); ctx.fill(); },
+  text(s,x,y,z,a,m) {
+    ctx.font="bold "+z+"px Arial, sans-serif"; ctx.textAlign=["left","center","right"][a];
+    ctx.fillText(s,x,y+z*.045,m);
+  },
+  img(sh,sx,sy,sw,h,x,y,w,dh,tint,alpha) {
+    if (w<=0 || dh<=0 || sw<1 || h<1) return;
+    ctx.globalAlpha=Math.min(1,Math.max(0,alpha));
+    if (tint) ctx.drawImage(tintSprite(sh,sx,sy,sw,h,tint),x,y,w,dh);
+    else ctx.drawImage(sheets[sh],sx,sy,sw,h,x,y,w,dh);
+    ctx.globalAlpha=1;
+  },
+  tile(sh,x,y,w,h,size) {
+    const p=patterns[sh] ??= ctx.createPattern(sheets[sh],"repeat");
+    p.setTransform(new DOMMatrix().scale(size/sheets[sh].width,size/sheets[sh].height));
+    ctx.fillStyle=p; ctx.fillRect(x,y,w,h);
+  },
+  push(){ctx.save();}, pop(){ctx.restore();}, move(x,y){ctx.translate(x,y);},
+  zoom(s){ctx.scale(s,s);}, turn(r){ctx.rotate(r);}
+};
+
+function fail(e) {
+  console.error(e);
+  statusLine.hidden=false;
+  statusLine.textContent="Could not run Steel Outpost. Use a browser with WebAssembly GC and reload. "+e.message;
+}
+function frame(now) {
+  try {
+    api.frame(previous ? (now-previous)/1000 : 0, width);
+    previous=now;
+    requestAnimationFrame(frame);
+  } catch(e) { fail(e); }
+}
+for (const [action,event] of ["pointerdown","pointermove","pointerup","pointercancel"].entries()) {
+  canvas.addEventListener(event,e=>{
+    if (!api || (action===1 && !canvas.hasPointerCapture(e.pointerId))) return;
+    e.preventDefault();
+    if (action===0) {
+      canvas.setPointerCapture(e.pointerId);
+      if (audio?.state==="suspended") audio.resume();
+    }
+    const box=canvas.getBoundingClientRect();
+    api.pointer(action,e.pointerId,(e.clientX-box.left)*width/box.width,(e.clientY-box.top)*720/box.height);
+  });
+}
+canvas.onwheel=e=>{ e.preventDefault(); api?.wheel(e.deltaY>0 ? .88 : 1.14); };
+canvas.oncontextmenu=e=>e.preventDefault();
+document.addEventListener("keydown",e=>{if(e.key==="Escape" && !dialog.open) api?.back();});
+document.addEventListener("visibilitychange",()=>{ if (document.hidden) api?.sleep(); previous=0; });
+
+async function boot() {
+  const module = TeaVM.wasmGC.load("classes.wasm");
+  await Promise.all(images.map(async(n,i)=>{
+    const img=new Image(); img.src="assets/"+n+".webp"; await img.decode(); sheets[i]=img;
+  }));
+  if (globalThis.AudioContext) {
+    audio=new AudioContext();
+    audioNames.forEach(async(n,i)=>{
+      try { sounds[i]=await audio.decodeAudioData(await (await fetch("audio/"+n+".wav")).arrayBuffer()); }
+      catch(e) { console.warn(n,e); }
+    });
+  }
+  const game=(await module).exports;
+  await rooms.init(game);
+  game.main([]);
+  api=game;
+  statusLine.hidden=true;
+  requestAnimationFrame(frame);
+}
+boot().catch(fail);

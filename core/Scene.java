@@ -138,7 +138,7 @@ class Scene {
     static int hpc(float f) { return f > .6f ? 0xFF6FCB52 : f > .3f ? 0xFFF2C14E : 0xFFEE5A45; }
     void unitBar(World.Unit u) {
         float x = u.rx, y = u.ry, f = Math.max(0, Math.min(1, u.hp / u.maxHp()));
-        if (u.type == World.BOSS) { g.color(0xE0101510); g.rrect(x - 72, y - 92, 144, 28, 6); g.color(Game.RED); g.rrect(x - 69, y - 89, 138 * f, 22, 5); g.color(0xFFFFFFFF); g.text("BOSS " + (int) Math.ceil(u.hp), x, y - 78, 21, 1, 130); return; }
+        if (u.type == World.BOSS) { g.color(0xE0101510); g.rrect(x - 72, y - 92, 144, 28, 6); g.color(m.colour(u.team)); g.rrect(x - 69, y - 89, 138 * f, 22, 5); g.color(0xFFFFFFFF); g.text("BOSS " + (int) Math.ceil(u.hp), x, y - 78, 21, 1, 130); return; }
         if (f > .99f && !u.sel) return; boolean big = World.armour(u.type); float R = big ? 20 : 12, up = u.type == World.HELI ? FLY + 36 : big ? 44 : 41; g.color(0xC0101510); g.rect(x - R - 1, y - up - 1, 2 * R + 2, 6); g.color(hpc(f)); g.rect(x - R, y - up, 2 * R * f, 4);
     }
     void bars(World.Building b) {

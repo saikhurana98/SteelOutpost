@@ -1,0 +1,90 @@
+import {chromium,webkit} from "playwright";
+import assert from "node:assert/strict";
+
+const url=process.env.GAME_URL||"http://127.0.0.1:8080";
+const engine=process.env.WEBKIT ? webkit : chromium;
+const browser=await engine.launch({channel:process.env.CHANNEL,headless:true});
+const errors=[];
+async function page() {
+  const p=await browser.newPage({viewport:{width:1280,height:720}});
+  p.on("pageerror",e=>{errors.push(e); console.log(e);});
+  p.on("console",m=>{if(m.type()==="error") console.log(m.text().slice(0,300));});
+  await p.addInitScript(()=>{
+    // Capture what is actually painted, including ping colors.
+    const draw=CanvasRenderingContext2D.prototype.fillText;
+    window.labels={};
+    CanvasRenderingContext2D.prototype.fillText=function(s,...args){
+      window.labels[s]=[this.fillStyle,performance.now()];
+      return draw.call(this,s,...args);
+    };
+  });
+  await p.goto(url);
+  await sees(p,"LEVELS");
+  return p;
+}
+async function sees(p,s) {
+  try {
+    await p.waitForFunction(q=>Object.entries(labels).some(([k,[,t]])=>k.startsWith(q)&&performance.now()-t<350),s,{timeout:10000});
+  } catch(e) {
+    console.error("Expected",s,"saw",await p.evaluate(()=>Object.keys(labels).slice(-25)));
+    throw e;
+  }
+}
+async function click(p,x,y) {
+  await p.mouse.click(x,y);
+  await p.waitForTimeout(80);
+}
+async function team(p) {
+  await click(p,640,430); await sees(p,"WATCH LIVE");
+}
+async function rename(p,name) {
+  await click(p,1150,56);
+  await p.fill("input",name);
+  await p.click("button:text('Save')");
+  await sees(p,name);
+}
+async function join(p,code,watch) {
+  await click(p,870,watch?325:190);
+  await sees(p,"Room code");
+  for (const d of code) {
+    const n=d==="0"?10:Number(d)-1;
+    await click(p,722+(n%3)*138,310+Math.floor(n/3)*94);
+  }
+  await click(p,1150,213);
+}
+try {
+  const a=await page();
+  await click(a,640,313); await sees(a,"First Post");
+  await click(a,140,250); await sees(a,"STEEL MILL");
+  await a.keyboard.press("Escape"); await sees(a,"PAUSED");
+  await click(a,810,495); await sees(a,"CHOOSE LEVEL");
+  await click(a,100,60); await team(a);
+  await rename(a,"Host");
+  await a.reload(); await sees(a,"LEVELS"); await team(a); await sees(a,"Host");
+  await click(a,400,190);
+  await a.waitForFunction(()=>rooms.code);
+  const code=await a.evaluate(()=>rooms.code);
+  await sees(a,"PING  ");
+  console.log("Campaign, rename and room creation OK. Ping",await a.evaluate(()=>rooms.ping),"ms");
+  const b=await page(); await team(b); await rename(b,"Guest");
+  await join(b,code,false); await sees(b,"WAITING"); await sees(a,"Guest");
+  await click(b,900,202); await sees(b,"TEAM 2  (yours)");
+  await click(a,1090,620); await sees(a,"STEEL MILL"); await sees(b,"STEEL MILL");
+  await click(b,540,645);
+  const c=await page(); await team(c); await join(c,code,true);
+  await sees(c,"SPECTATOR"); await sees(c,"BLUE   3/3 BASES"); await sees(c,"PING  ");
+  await c.waitForFunction(()=>Object.keys(labels).some(s=>/^0:0[2-9]|^0:[1-5][0-9]/.test(s)),null,{timeout:10000});
+  assert.equal(await c.evaluate(()=>!!labels["STEEL MILL"]),false);
+  console.log("Two players, team switch, late read-only spectator and live snapshots OK");
+  for(const [ms,colour] of [[99,"#83eb89"],[100,"#ffd34f"],[500,"#ffd34f"],[501,"#ff7474"]]) {
+    await c.evaluate(n=>rooms.ping=n,ms);
+    await sees(c,"PING  "+ms+" ms");
+    assert.equal(await c.evaluate(n=>labels["PING  "+n+" ms"][0],ms),colour);
+  }
+  await click(c,1180,650); await sees(c,"WATCH AI");
+  await click(c,400,312); await sees(c,"START");
+  await click(c,1080,625); await sees(c,"1×");
+  await click(c,1000,643); await sees(c,"2×");
+  console.log("Ping boundaries, leave, AI spectator and speed controls OK");
+  assert.deepEqual(errors,[]);
+} finally { await browser.close(); }

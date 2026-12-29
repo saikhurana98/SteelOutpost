@@ -32,7 +32,22 @@ public class MainActivity extends Activity implements Plat {
     public int load(String k, int d) { return prefs.getInt(k, d); }
     public void save(String k, int v) { prefs.edit().putInt(k, v).apply(); }
     public void sound(int id, float v) { pool.play(snd[id], v, v, 1, 0, 1); }
-    public String device() { return Build.MODEL == null ? "Android phone" : Build.MODEL; }
+    public String device() { return prefs.getString("playerName", "Player"); }
+    public void rename() {
+        final android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
+        field.setText(device());
+        field.selectAll();
+        new android.app.AlertDialog.Builder(this).setTitle("Device name in game").setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    String n = Setup.clean(field.getText().toString());
+                    prefs.edit().putString("playerName", n.isEmpty() ? "Player" : n).apply();
+                }
+            }).show();
+    }
     public void multicast(boolean on) {
         try {
             if (lock == null) { lock = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("steeloutpost"); lock.setReferenceCounted(false); }

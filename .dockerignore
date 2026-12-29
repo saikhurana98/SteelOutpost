@@ -1,0 +1,5 @@
+*
+!package.json
+!package-lock.json
+!web/server.mjs
+!target/web

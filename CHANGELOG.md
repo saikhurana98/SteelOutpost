@@ -1,0 +1,16 @@
+# Changelog
+
+## 5.1
+
+- Play the ten-mission campaign and team battles in a browser using WebAssembly. The iOS app bundles the same game and artwork.
+- Host or join a WAN match by six-digit code. The relay uses binary Protocol Buffers over WebSockets. The original Android app retains local Wi-Fi multiplayer.
+- Choose **Watch Live** to spectate a lobby or an active battle without occupying a player slot. Pan, zoom, switch between bases and follow the score.
+- Choose **Watch AI** to configure an automated battle. When playing alone, switch between 1×, 2× and 4×.
+- Choose **Rename device** in Team Battle to set a local display name of up to 14 characters.
+- Use the same eight player colors on every device. A slot keeps its color in the lobby, on the battlefield and on the minimap.
+- Show server round-trip time in the lobby and in battle. Green means below 100 ms, yellow means 100–500 ms inclusive, and red means above 500 ms.
+- Keep Android signing keys and credentials out of source control. The Android packaging script now produces an unsigned APK.
+
+## 5.0
+
+Original Android game with a Java simulation, campaign, team AI, Wi-Fi play, desktop testing tools and sprite and sound generators.

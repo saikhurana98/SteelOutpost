@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Steel Outpost</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101610;color:#f6f2e6;font:600 18px system-ui;overscroll-behavior:none}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;place-items:center}
+canvas{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#status{max-width:36em;text-align:center;padding:1em;z-index:1}
+dialog{color:inherit;background:#222d23;border:2px solid #697560;border-radius:16px;padding:24px}
+dialog::backdrop{background:#000b}input,button{font:inherit;padding:10px;border-radius:7px;border:0}
+input{display:block;width:100%;margin:14px 0}button{background:#434f42;color:inherit;cursor:pointer}button:last-child{float:right;background:#f2be4e;color:#1b221c}
+</style>
+</head>
+<body>
+<main><canvas aria-label="Steel Outpost battlefield"></canvas><div id="status">Loading Steel Outpost…</div></main>
+<dialog><form method="dialog"><label>Device name in game<input maxlength="14" autocomplete="off"></label>
+<button type="button" id="cancel">Cancel</button><button>Save</button></form></dialog>
+<script src="protobuf.min.js"></script>
+<script src="classes.wasm-runtime.js"></script>
+<script src="rooms.js"></script>
+<script src="game.js"></script>
+</body></html>

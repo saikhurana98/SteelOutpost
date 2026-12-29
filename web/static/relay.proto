@@ -1,0 +1,25 @@
+syntax = "proto3";
+package outpost;
+
+// Every WebSocket binary message carries exactly one Frame. The server assigns
+// peer IDs. A guest cannot choose a sender ID or forward to another guest.
+message Frame {
+  enum Kind {
+    UNKNOWN = 0;
+    CREATE = 1;
+    JOIN = 2;
+    CREATED = 3;
+    CONNECTED = 4;
+    DATA = 5;
+    LEFT = 6;
+    DROP = 7;
+    PING = 8;
+    PONG = 9;
+  }
+  Kind kind = 1;
+  uint32 peer = 2;
+  string room = 3;
+  // Retain the Java game's compact command, setup or world snapshot encoding.
+  bytes payload = 4;
+  uint32 sequence = 5;
+}
