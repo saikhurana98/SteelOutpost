@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager;
 import android.os.*;
 import android.view.*;
 import com.steeloutpost.core.*;
+import in.makesomething.steeloutpost.R;
 
 public class MainActivity extends Activity implements Plat {
     Game game; GameView view; SoundPool pool; final int[] snd = new int[8]; WifiManager.MulticastLock lock; SharedPreferences prefs;
