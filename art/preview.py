@@ -1,5 +1,8 @@
-import ctypes,numpy as np,math,sys
+import ctypes
+
+import numpy as np
 from PIL import Image
+
 L=ctypes.CDLL('/tmp/render.so'); F=ctypes.c_float
 def spr(id,ang=0,ph=-1,px=2,box=(100,100,50,60),ss=3,soft=1.0):
     w,h=int(box[0]*px),int(box[1]*px); b=np.zeros((h,w,4),np.uint8); t=np.zeros((h,w,4),np.uint8)

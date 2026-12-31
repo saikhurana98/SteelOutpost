@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 
 /** Screens, on-screen buttons, touch control and Wi-Fi play. Virtual screen is always 720 high. */
-public class Game {
+public final class Game {
     public static final int MENU = 0, LEVELS = 1, HELP = 2, MULTI = 3, LOBBY = 4, JOIN = 5, PLAY = 6;
     static final int BLUE = 0xFF3D8BFD, RED = 0xFFE5483B, DARK = 0xFF1B221C, INK = 0xFFF6F2E6, DIM = 0xFFBAC4B7, GOLD = 0xFFF2BE4E, OFF = 0xFF8D978F;
     static final int[] COLOURS = {BLUE, 0xFFA777F6, 0xFF22BFA8, RED, 0xFFF0912E, 0xFFDD4C97, 0xFFF0D23C, 0xFFCDD3DA};

@@ -12,6 +12,22 @@ stamp="out/$rev.local"
 if [[ -s "out/$rev.zip" && -s "out/$rev-iphoneos-unsigned.zip" && "$stamp" -nt request && "$stamp" -nt build.sh ]]; then exit 0; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 status() { echo "$(date -u '+%FT%TZ') $rev $*" | tee "$base/status"; }
+on_ac() {
+  local power
+  power=$(/usr/bin/pmset -g batt) && [[ "$power" == *"'AC Power'"* ]]
+}
+ready() {
+  if ! on_ac; then
+    status "waiting for AC power"
+    return 1
+  fi
+  if ! /usr/bin/curl -qfsS --max-time 8 --output /dev/null https://registry.npmjs.org/-/ping; then
+    status "waiting for network"
+    return 1
+  fi
+}
+# Never start the compiler or even run Xcode preflight on battery.
+ready || exit 0
 if ! ./build.sh --check >logs/preflight.log 2>&1; then
   reason="Xcode and iOS SDKs"
   if grep -qi 'license' logs/preflight.log; then
@@ -31,7 +47,35 @@ src=$(mktemp -d "$base/work/$rev.XXXXXXXX")
 trap 'rm -rf "$src"' EXIT
 tar -xf "queue/$rev.tar" -C "$src"
 cd "$src"
-"$base/build.sh"
+# Put the compiler and its children in a separate process group.
+set -m
+"$base/build.sh" &
+builder=$!
+last_check=$SECONDS
+while kill -0 "$builder" 2>/dev/null; do
+  sleep 2
+  kill -0 "$builder" 2>/dev/null || break
+  if ! on_ac; then
+    status "waiting for AC power"
+  elif (( SECONDS - last_check < 30 )); then
+    continue
+  elif ready; then
+    last_check=$SECONDS
+    continue
+  fi
+  if kill -0 "$builder" 2>/dev/null; then
+    kill -TERM -- "-$builder" 2>/dev/null || true
+    wait "$builder" || true
+    exit 0
+  fi
+done
+if ! wait "$builder"; then
+  ready || exit 0
+  touch "$base/logs/$rev.failed"
+  status "build failed, see logs/$rev.log"
+  exit 1
+fi
+set +m
 cd "$base"
 mv "$src/target/SteelOutpost-simulator.zip" "out/$rev.zip"
 mv "$src/target/SteelOutpost-iphoneos-unsigned.zip" "out/$rev-iphoneos-unsigned.zip"
@@ -39,10 +83,11 @@ ln -sfn "$rev-iphoneos-unsigned.zip" out/latest-iphoneos-unsigned.zip
 touch "$stamp"
 ln -sfn "$rev.zip" out/latest.zip
 status "built out/$rev.zip locally and verified the unsigned device build"
-# Keep the newest five successful workspaces and source archives.
-for old in $(ls -t out/*.zip | grep -E '^out/[0-9a-f]{40}\.zip$' | tail -n +6); do
+# Only revision-named zip files in the private output directory are candidates.
+# shellcheck disable=SC2012
+while IFS= read -r old; do
   id=$(basename "$old" .zip)
   [[ "$id" != "$rev" ]] || continue
   rm -rf "work/$id"
   rm -f "$old" "out/$id-iphoneos-unsigned.zip" "out/$id.local" "queue/$id.tar" "logs/$id.log" "logs/$id.failed"
-done
+done < <(ls -1t out/*.zip | awk '/^out\/[0-9a-f]{40}\.zip$/ && ++n > 5')

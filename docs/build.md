@@ -2,6 +2,10 @@
 
 [README](../README.md) · [Hosting](hosting.md) · [Architecture](architecture.md)
 
+## First checkout
+
+Follow [Contributing](../CONTRIBUTING.md) to install the linters and development tools. Run `npm ci --ignore-scripts` and `npm run check`. Use `npm test` for fast tests without a server. After installing Playwright browsers, `npm run verify` builds the web game and starts disposable integration servers. See [Delivery](ci.md) for release checks.
+
 ## WebAssembly
 
 Use JDK 21, Maven 3.9 and Node.js 24. Run commands from the repository root. Install the locked Node dependencies before packaging so Maven can copy the Protocol Buffers browser runtime.
@@ -28,9 +32,9 @@ With both listeners running, use a separate terminal.
 
 ```sh
 npx playwright install chromium webkit
-npm test
-WEBKIT=1 npm test
-LAN=1 GAME_URL=http://127.0.0.1:8089 npm test
+npm run test:browser
+WEBKIT=1 npm run test:browser
+LAN=1 GAME_URL=http://127.0.0.1:8089 npm run test:browser
 ```
 
 Run `node web/recovery.test.mjs` to kill and restart a disposable relay during real browser matches on LAN and WAN. The test also interrupts the original host and checks that the replacement runs the match, the viewer follows and the original host returns as a player. Use `node web/leases.test.mjs` for the one-minute restart boundary test.

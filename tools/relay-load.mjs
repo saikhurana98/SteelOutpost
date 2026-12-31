@@ -18,9 +18,9 @@ if (process.argv[2]==="child") {
       process.send("ready");
     } else {
       const elapsed=performance.now()-start, usage=process.cpuUsage(cpu);
-      process.send({cpuPct:+((usage.system+usage.user)/elapsed/10).toFixed(2),
-        peakMiB:+(process.resourceUsage().maxRSS/1024).toFixed(1),
-        loopP99ms:+(delay.percentile(99)/1e6).toFixed(2)});
+      process.send({cpuPct:Number(((usage.system+usage.user)/elapsed/10).toFixed(2)),
+        peakMiB:Number((process.resourceUsage().maxRSS/1024).toFixed(1)),
+        loopP99ms:Number((delay.percentile(99)/1e6).toFixed(2))});
     }
   });
 } else {
@@ -98,7 +98,7 @@ if (process.argv[2]==="child") {
     relay.send("stats");
     const [stats]=await once(relay,"message");
     assert.equal(delivered,ticks*guests*4);
-    const mbps=n=>+(n*8/(ticks*100000)).toFixed(3);
+    const mbps=n=>Number((n*8/(ticks*100000)).toFixed(3));
     console.log(JSON.stringify({legacy,guests,ticks,delivered,diffs,ingressMbps:mbps(upload),
       egressMbps:mbps(download),...stats}));
   } finally {

@@ -1,6 +1,7 @@
 "use strict";
 // One ordered instanced draw for the terrain, sprites, effects and their
 // color masks. The transparent UI canvas above it keeps native text shaping.
+/* exported createWorldRenderer */
 function createWorldRenderer(surface, sheets) {
   const gl=surface.getContext("webgl2",{alpha:false,depth:false,stencil:false,antialias:false});
   if (!gl || gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<sheets.length) return null;

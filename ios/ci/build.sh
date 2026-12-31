@@ -2,7 +2,7 @@
 # Run from a checkout or an isolated source snapshot. No downloaded app binaries.
 set -euo pipefail
 base="$HOME/Library/Application Support/SteelOutpostBuilder"
-export PATH="$base/maven/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$base/maven/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 if [[ -z "${JAVA_HOME:-}" && -d /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ]]; then
   export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 fi
@@ -41,7 +41,7 @@ for sdk in iphonesimulator iphoneos; do
   xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
     -configuration "$config" -destination "generic/platform=$platform" \
     -derivedDataPath "$PWD/target/ios" -disableAutomaticPackageResolution \
-    'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SIDELOAD_UPDATES' CODE_SIGNING_ALLOWED=NO clean build
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) SIDELOAD_UPDATES" SWIFT_TREAT_WARNINGS_AS_ERRORS=YES CODE_SIGNING_ALLOWED=NO clean build
   app="target/ios/Build/Products/$config-$sdk/SteelOutpost.app"
   test -x "$app/SteelOutpost"
   xcrun lipo "$app/SteelOutpost" -verify_arch arm64

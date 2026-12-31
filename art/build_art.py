@@ -1,8 +1,15 @@
 # Renders every picture of the game. Needs: gcc, numpy, pillow. Output: assets/*.png|webp and core/Art.java
-import ctypes,math,os,sys,numpy as np
-from PIL import Image,ImageFilter,ImageDraw
+import ctypes
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
 sys.path.insert(0,'art'); os.system('gcc -O3 -march=native -ffast-math -fopenmp -shared -fPIC -o /tmp/render.so art/render.c -lm')
-from preview import spr,L,F
+from preview import F, L, spr
+
 os.makedirs('assets',exist_ok=True); os.makedirs('art/png',exist_ok=True)
 rng=np.random.default_rng(5); S=[]   # name,base,tint,offx,offy,scale,atlas
 def add(id,ang,ph,px,box,ss,atlas,soft=1.0):
@@ -108,7 +115,7 @@ ob(4,-170,150,1.3,-.25,c=B);
 for i,(x,y) in enumerate([(-110,190),(-60,150),(-235,215),(-55,225),(-280,150),(-20,95)]): ob(1 if i%3 else 2,x,y,1.35,-.3+.1*i,[.8,2.4,4,-1,1.6,3.2][i],c=B)
 for i,(x,y) in enumerate([(120,30),(95,90),(330,130),(150,150)]): ob(1,x,y,1.35,2.9,[.8,2.4,4,1.2][i],c=R_)
 r2=np.random.default_rng(8)
-for i in range(46):
+for _ in range(46):
     x=r2.uniform(-900,900); y=r2.uniform(-620,-190)
     if abs(x+235)<190 and y>-280: y-=170
     ob(20+int(r2.integers(0,4)),x,y,r2.uniform(1.2,1.9),r2.uniform(0,6))

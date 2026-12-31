@@ -1,23 +1,48 @@
 name: Game builds
 on:
   push:
-    paths-ignore: ['**.md', 'docs/**']
+    branches: [main]
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
+
 permissions:
   contents: read
+concurrency:
+  group: game-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  android:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build the native Android APK
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pipx install ruff==0.17.8
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+  android:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and verify the native Android APK
         run: |
           if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platforms;android-35"
@@ -25,91 +50,54 @@ jobs:
           ./build.sh
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/SteelOutpost-unsigned.apk
           unzip -tq build/SteelOutpost-unsigned.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name != 'pull_request'
         with:
           name: Android-unsigned
           path: build/SteelOutpost-unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
   game:
+    needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --ignore-scripts
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: mvn -B -ntp clean package
-      - uses: actions/upload-artifact@v4
+      - run: tools/integration.sh game
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: web
           path: target/web
-      - run: |
-          mkdir -p target/desktop
-          javac -d target/desktop core/*.java desktop/*.java
-          java -cp target/desktop com.steeloutpost.core.CheckpointTest
-          java -ea -Djava.awt.headless=true -cp target/desktop DirectRecovery
-          java -cp target/desktop Sim
-          node web/server.mjs &
-          relay=$!
-          trap 'kill "$relay"' EXIT
-          android/test/mixed.sh
+          retention-days: 1
+          if-no-files-found: error
   browser:
     needs: game
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container: mcr.microsoft.com/playwright:v1.57.0-noble
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: web
           path: target/web
-      - run: npm ci --ignore-scripts
-      - run: |
-          node web/rooms.test.mjs
-          node web/recovery.test.mjs
-          LAN_PORT=8089 node web/server.mjs &
-          sleep 1
-          npm test
-          WEBKIT=1 npm test
-          LAN=1 GAME_URL=http://127.0.0.1:8089 npm test
-  ios:
-    if: github.event_name == 'workflow_dispatch'
-    needs: game
-    runs-on: macos-26-intel
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          name: web
-          path: target/web
-      - name: Build the iOS simulator app
-        run: |
-          xcodebuild -project ios/SteelOutpost.xcodeproj -scheme SteelOutpost \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath target/ios \
-            CODE_SIGNING_ALLOWED=NO build
-          ditto -c -k --keepParent target/ios/Build/Products/Debug-iphonesimulator/SteelOutpost.app target/SteelOutpost-simulator.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iOS-simulator
-          path: target/SteelOutpost-simulator.zip
-      - name: Launch on an iPhone simulator
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" target/ios/Build/Products/Debug-iphonesimulator/SteelOutpost.app
-          xcrun simctl launch "$UDID" in.makesomething.steeloutpost
-          sleep 15
-          xcrun simctl io "$UDID" screenshot target/ios-launch.png
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iOS-launch
-          path: target/ios-launch.png
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: tools/integration.sh browser

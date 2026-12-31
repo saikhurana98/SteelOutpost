@@ -2,7 +2,7 @@ import com.steeloutpost.core.*; import java.util.*;
 /** a careful strong player: many upgraded towers first, then one big mixed army */
 public class Expert { static Random q=new Random(3);
   static void play(World w,int t,World.Bot b){ int c=0; for(World.Building x:w.buildings) if(x.team==t&&x.type==World.TOWER) c++; if(w.time>60&&c<Math.min(8,1+w.time/40)) for(int k=0;k<20&&w.res[t][0]>=120;k++){ int cx=w.hqX(t)+5+q.nextInt(4),cy=w.hqY(t)-5+q.nextInt(12); if(w.build(t,6,cx,cy)==null) break; }
-    if(w.time>120) for(World.Building x:new ArrayList<World.Building>(w.buildings)) if(x.team==t&&x.type==World.TOWER&&x.lvl<(w.time>300?3:2)&&w.res[t][0]>w.upCost(x)+40){ w.upgrade(t,x.id); break; } }
+    if(w.time>120) for(World.Building x:new ArrayList<World.Building>(w.buildings)) if(x.team==t&&x.type==World.TOWER&&x.lvl<(w.time>300?3:2)&&w.res[t][0]>World.upCost(x)+40){ w.upgrade(t,x.id); break; } }
   static World.Bot bot(World w){ World.Bot b=new World.Bot(w,0); b.think=.6f; b.size=45; b.growth=10; b.maxArmy=155; b.firstAttack=420; b.maxBuild=19; b.workersPer=3; b.workerCap=45; b.upgrades=true; w.bots.add(b); return b; }
   public static void main(String[] a){ if(a.length>0){grow(); return;}
 

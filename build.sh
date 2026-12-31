@@ -17,7 +17,7 @@ mkdir -p "$work"/{gen,classes,dex}
 "$tools/aapt2" link -o "$work/base.apk" -I "$platform" --manifest AndroidManifest.xml \
     --java "$work/gen" -A assets -0 webp "$work/res.zip"
 source android/dependencies.sh
-javac -classpath "$proto:$ws:$platform" -encoding UTF-8 -proc:none --release 8 \
+javac -Werror -Xlint:all,-options -classpath "$proto:$ws:$platform" -encoding UTF-8 -proc:none --release 8 \
     -d "$work/classes" core/*.java android/com/steeloutpost/*/*.java "$work/gen/outpost/Relay.java" \
     "$work/gen/in/makesomething/steeloutpost/R.java"
 jar cf "$work/game.jar" -C "$work/classes" .

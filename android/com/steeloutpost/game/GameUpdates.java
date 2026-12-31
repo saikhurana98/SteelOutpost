@@ -55,6 +55,8 @@ final class GameUpdates {
         }, "check-release").start();
     }
 
+    // Compare both packages through the API 23-compatible signature and version fields.
+    @SuppressWarnings("deprecation")
     private String download() throws Exception {
         ByteArrayOutputStream json = new ByteArrayOutputStream();
         fetch("latest/download/mobile.json", json, 4096);

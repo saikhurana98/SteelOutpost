@@ -87,7 +87,8 @@ npm start
 
 Open [the local game](http://127.0.0.1:8080). The same process serves the client and relays room traffic.
 
+- [Contributing](CONTRIBUTING.md) covers setup, test-first development, reviews and [AI agent rules](AGENTS.md).
 - [Build and test](docs/build.md) covers browser tests, the desktop simulation, Xcode and Android packaging.
 - [Hosting](docs/hosting.md) covers Docker, LAN discovery, HTTPS, WebSocket routing and health checks.
 - [Architecture](docs/architecture.md) maps the game loop, AI, graphics and networking to the source.
-- [GitHub Actions](https://github.com/saikhurana98/SteelOutpost/actions/workflows/build.yml) builds and tests the clients. Deployment is managed separately.
+- [GitHub Actions](https://github.com/saikhurana98/SteelOutpost/actions/workflows/build.yml) checks Android and web builds. [Delivery](docs/ci.md) covers the home test service, local Apple queue and release staging.

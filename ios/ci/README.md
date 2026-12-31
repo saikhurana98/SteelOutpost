@@ -30,7 +30,7 @@ xcrun simctl launch booted in.makesomething.steeloutpost
 
 ## Automatic builds on the maintainer’s Mac
 
-A post-commit hook on the local `main` branch queues a source snapshot when build inputs change. A per-user LaunchAgent builds the latest request in a fresh directory when the user is logged in. It checks for a pending job every two minutes and has no inbound network port. Review code before merging it locally.
+Local post-commit and post-merge hooks on `main` queue a source snapshot when build inputs change. After reviewing a remote merge, fast-forward local main to enqueue it. The worker never fetches remote branches. A per-user LaunchAgent builds the latest request in a fresh directory when the user is logged in. It checks for a pending job every two minutes and has no inbound network port. The worker requires AC power (including fully charged) and a successful HTTPS probe to the npm registry. It checks power every two seconds and connectivity about every 30 seconds during compilation. A loss of either stops the build and leaves the request pending. A new request supersedes a pending snapshot. Direct manual builds are separate from the queue.
 
 ```sh
 base="$HOME/Library/Application Support/SteelOutpostBuilder"
@@ -43,6 +43,6 @@ Successful builds update `out/latest.zip` and `out/latest-iphoneos-unsigned.zip`
 
 ## Service maintenance
 
-The job runs installed copies of `worker.sh` and `build.sh` in the builder directory. Its private Maven installation lives in `maven/bin`. After reviewing a change to the scripts, update those copies and the checkout’s post-commit hook together. Preserve any unrelated hooks. The directories `work`, `logs`, `queue` and `out` should be writable only by the build user.
+The job runs installed copies of `worker.sh` and `build.sh` in the builder directory. Its private Maven installation lives in `maven/bin`. After reviewing a change to the scripts, update those copies and both checkout hooks together. Preserve any unrelated hooks. The directories `work`, `logs`, `queue` and `out` should be writable only by the build user.
 
 Inspect the service with `launchctl print "gui/$(id -u)/in.makesomething.steeloutpost.builder"`. To disable it, remove its post-commit hook, run `launchctl bootout "gui/$(id -u)/in.makesomething.steeloutpost.builder"` and remove its plist from LaunchAgents. Build archives stay in Application Support.

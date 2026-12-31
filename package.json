@@ -4,7 +4,14 @@
   "type": "module",
   "scripts": {
     "start": "node web/server.mjs",
-    "test": "node web/test.mjs"
+    "test": "npm run test:unit",
+    "lint": "eslint . --max-warnings=0 && ruff check && shellcheck -x ./*.sh android/*.sh android/test/*.sh ios/ci/*.sh tools/*.sh && tools/dev.sh tools/check-java.sh lint",
+    "test:unit": "tools/dev.sh tools/check-java.sh unit && node --test tests/*.test.mjs",
+    "test:integration": "tools/dev.sh tools/integration.sh",
+    "test:browser": "node web/test.mjs",
+    "test:slow": "FULL_GRACE=1 node web/rooms.test.mjs && node web/leases.test.mjs",
+    "check": "npm run lint && npm test",
+    "verify": "npm run check && tools/dev.sh mvn -B -ntp clean package && npm run test:integration"
   },
   "dependencies": {
     "multicast-dns": "7.2.5",
@@ -12,6 +19,12 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "playwright": "1.57.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
   }
 }

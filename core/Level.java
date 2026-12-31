@@ -38,7 +38,7 @@ public class Level {
     static World.Bot enemy(World w, int t, int h, float more, boolean boss) {
         World.Bot b = new World.Bot(w, t); float m = (float) Math.sqrt(more / 2);
         w.incomeMul[t] = (more > 1 ? new float[]{.7f, .95f, 1.1f, 1.45f}[h] * m : new float[]{.55f, .8f, .95f, 1.25f}[h]) * (boss || more > 1 ? 1 : 1.08f);
-        int n0 = w.team(0), n1 = w.team(1); if (n1 > n0) w.incomeMul[t] *= Math.pow((float) n0 / n1, new float[]{.5f, .75f, .6f, .35f}[h]); // many PCs: each a little poorer
+        int n0 = w.team(0), n1 = w.team(1); if (n1 > n0) w.incomeMul[t] = (float) (w.incomeMul[t] * Math.pow((float) n0 / n1, new float[]{.5f, .75f, .6f, .35f}[h])); // many PCs: each a little poorer
         b.maxArmy = Math.min(n1 > 3 ? 56 : 78, new int[]{22, 45, 70, 78}[h]); b.maxBuild = new int[]{10, 14, 19, 22}[h]; b.think = new float[]{1.6f, 1.2f, 1, .6f}[h]; b.upgrades = h > 0; if (h > 1) { b.workerCap = 24; b.workersPer = 3; } return b;
     }
     /** extreme: the same level against a much richer, faster and bigger enemy */

@@ -85,7 +85,7 @@ public final class Web implements Gfx, Plat {
 
     @JSBody(params = {"xy"}, script = "globalThis.outpost.poly(xy);")
     private static native void js_poly(float[] xy);
-    public void poly(float[] xy) { js_poly(xy); }
+    public void poly(float... xy) { js_poly(xy); }
 
     @JSBody(params = {"s", "x", "y", "size", "align", "maxW"}, script = "globalThis.outpost.text(s, x, y, size, align, maxW);")
     private static native void js_text(String s, float x, float y, float size, int align, float maxW);

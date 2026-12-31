@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 
 /** Complete game simulation. Pure Java, no Android code, so it can be tested on a computer. */
-public class World {
+public final class World {
     public static final int T = 50, N = 8; // N places: 0-2 left team, 3-7 right team
     /** map size and depth of the base area, in tiles */
     public final int W, H, Z;
@@ -94,6 +94,7 @@ public class World {
     final float[] packAt = {-99, -99}; final int[] packLane = new int[2]; // PC players of one team attacking together
     // Keep the simulation generator's position across authority changes.
     static final class BattleRandom extends Random {
+        private static final long serialVersionUID = 1L;
         long state;
         BattleRandom(long seed) { super(seed); state = (seed ^ 0x5DEECE66DL) & ((1L << 48) - 1); }
         @Override protected int next(int bits) {

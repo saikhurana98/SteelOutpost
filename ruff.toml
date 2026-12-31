@@ -1,0 +1,5 @@
+target-version = "py311"
+extend-exclude = ["build", "target", "node_modules"]
+
+[lint]
+select = ["E9", "F", "I", "B", "UP"]

@@ -1,11 +1,15 @@
-import wave,math,random,struct
+import math
+import random
+import struct
+import wave
+
 R=22050; random.seed(4)
 def out(n,d,f):
-    lp=0;v=[]
+    v=[]
     for i in range(int(R*d)):
         t=i/R; v.append(f(t,random.uniform(-1,1)))
-    y=0;m=max(map(abs,v)) or 1; k=len(v)
-    with wave.open('res/raw/%s.wav'%n,'wb') as w:
+    m=max(map(abs,v)) or 1; k=len(v)
+    with wave.open(f'res/raw/{n}.wav','wb') as w:
         w.setnchannels(1);w.setsampwidth(2);w.setframerate(R)
         w.writeframes(b''.join(struct.pack('<h',int(26000*x/m*min(1,(k-i)/200))) for i,x in enumerate(v)))
 S=lambda f,t:math.sin(2*math.pi*f*t)

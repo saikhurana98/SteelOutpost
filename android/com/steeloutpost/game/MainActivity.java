@@ -26,11 +26,15 @@ public class MainActivity extends Activity implements Plat {
         game = new Game(this); view = new GameView(this, game); view.pen.assets = getAssets(); setContentView(view); full();
         updates = new GameUpdates(this); updates.check();
     }
+    // Keep immersive mode on supported Android 6–10 devices.
+    @SuppressWarnings("deprecation")
     void full() { view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) full(); }
     @Override protected void onResume() { super.onResume(); view.start(); updates.onResume(); }
     @Override protected void onPause() { view.stop(); game.sleep(); super.onPause(); }
     @Override protected void onDestroy() { pool.release(); multicast(false); super.onDestroy(); }
+    // The Activity back callback is required on API levels below 33.
+    @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { if (!game.back()) super.onBackPressed(); }
 
     public int load(String k, int d) { return prefs.getInt(k, d); }

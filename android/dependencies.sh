@@ -1,4 +1,6 @@
+#!/usr/bin/env bash
 # Sourced by build.sh. Pin the compiler and libraries to the same wire schema.
+: "${work:?caller must provide a build directory}"
 deps="$PWD/build/deps"
 mkdir -p "$deps"
 fetch_dependency() {
@@ -21,6 +23,7 @@ fetch_dependency com/google/protobuf/protobuf-javalite/4.33.5/protobuf-javalite-
 fetch_dependency com/neovisionaries/nv-websocket-client/2.14/nv-websocket-client-2.14.jar eed0fb6f5ef5db17d087039f1e829cfe827363b2863265258a96f0ed323313b7
 proto="$deps/protobuf-javalite-4.33.5.jar"
 ws="$deps/nv-websocket-client-2.14.jar"
+test -s "$proto" && test -s "$ws" || exit 1
 compiler="$deps/protoc-4.33.5-$os.exe"
 chmod +x "$compiler"
 "$compiler" -I web/static --java_out="lite:$work/gen" web/static/relay.proto

@@ -49,16 +49,20 @@ public class Net {
     @JSBody(script="globalThis.rooms.close();")
     static native void disconnect();
     @JSBody(script="return globalThis.rooms.code;")
-    public static native String room();
+    private static native String js_room();
+    public String room() { return js_room(); }
     @JSBody(script="return globalThis.rooms.address;")
-    public static native String address();
+    private static native String js_address();
+    public String address() { return js_address(); }
     @JSBody(script="globalThis.rooms.editAddress();")
-    public static native void editAddress();
+    private static native void js_editAddress();
+    public void editAddress() { js_editAddress(); }
     @JSBody(script="return !!globalThis.rooms.url;")
     public static native boolean available();
 
     @JSBody(script="return globalThis.rooms.ping;")
-    public static native int ping();
+    private static native int js_ping();
+    public int ping() { return js_ping(); }
 
     @JSBody(params={"bytes"}, script="return globalThis.rooms.snapshot(bytes);")
     private static native boolean broadcast(byte[] bytes);
@@ -75,7 +79,8 @@ public class Net {
     @JSBody(script="return globalThis.rooms.lan;")
     public static native boolean lan();
     @JSBody(params={"value"}, script="globalThis.rooms.playing(value);")
-    public static native void playing(boolean value);
+    private static native void js_playing(boolean value);
+    public void playing(boolean value) { js_playing(value); }
     @JSBody(params={"watching"}, script="globalThis.rooms.browse(watching);")
     static native void browse(boolean watching);
     public void search(boolean watching) { current = this; browse(watching); }

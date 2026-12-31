@@ -23,7 +23,7 @@ async function ws(port) {
  await once(w,'open'); return w;
 }
 async function request(w,kind,fields={}) {
- let next=once(w,'message',{signal:AbortSignal.timeout(3000)});
+ const next=once(w,'message',{signal:AbortSignal.timeout(3000)});
  w.send(F.encode({kind,resumable:true,migration:true,...fields}).finish());
  return F.decode((await next)[0]);
 }

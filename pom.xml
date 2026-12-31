@@ -23,6 +23,9 @@
         <artifactId>maven-compiler-plugin</artifactId><version>3.14.0</version>
         <configuration>
           <release>17</release>
+          <showWarnings>true</showWarnings>
+          <failOnWarning>true</failOnWarning>
+          <compilerArgs><arg>-Xlint:all</arg></compilerArgs>
           <includes><include>core/*.java</include><include>web/java/*.java</include></includes>
           <excludes><exclude>core/Net.java</exclude></excludes>
         </configuration>
